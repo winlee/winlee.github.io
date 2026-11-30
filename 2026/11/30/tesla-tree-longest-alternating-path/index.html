@@ -35,6 +35,12 @@
     
       
     
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
   
   <script>
     (function () {
@@ -52,7 +58,7 @@
   <script class="keep-theme-configurations">
     const KEEP = window.KEEP || {}
     KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
-    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null],"js":[null,"/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
     KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
     KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
     KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
@@ -354,8 +360,8 @@
 </ul>
 <h3 id="1-2-题目输入与输出"><a href="#1-2-题目输入与输出" class="headerlink" title="1.2 题目输入与输出"></a>1.2 题目输入与输出</h3><p>给定两个主要输入：</p>
 <ol>
-<li><strong>字符数组&#x2F;字符串 <code>s</code></strong>：长度为 $n$，其中第 $i$ 个字符代表节点 $i$ 的颜色，且字符只包含 <code>&#39;A&#39;</code> 或 <code>&#39;B&#39;</code>。</li>
-<li><strong>父节点数组 <code>a</code></strong>：长度为 $n$，其中 <code>a[i]</code> 表示节点 $i$ 的父节点编号。若 <code>a[i] == -1</code>，则节点 $i$ 为树的根节点。</li>
+<li><strong>字符数组&#x2F;字符串 <code>s</code></strong>：长度为 <code>n</code>，其中第 <code>i</code> 个字符代表节点 <code>i</code> 的颜色，且字符只包含 <code>&#39;A&#39;</code> 或 <code>&#39;B&#39;</code>。</li>
+<li><strong>父节点数组 <code>a</code></strong>：长度为 <code>n</code>，其中 <code>a[i]</code> 表示节点 <code>i</code> 的父节点编号。若 <code>a[i] == -1</code>，则节点 <code>i</code> 为树的根节点。</li>
 </ol>
 <p><strong>约束条件</strong>：</p>
 <ul>
@@ -382,25 +388,23 @@
 </ul>
 <h3 id="2-2-树形结构与边有效性分析"><a href="#2-2-树形结构与边有效性分析" class="headerlink" title="2.2 树形结构与边有效性分析"></a>2.2 树形结构与边有效性分析</h3><p>根据父节点数组构建的树结构如下：</p>
 <div class="mermaid">
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
 flowchart TD
-N0["0 (A)"]
-N1["1 (B)"]
-N2["2 (B)"]
-N3["3 (A)"]
-N4["4 (B)"]
+    N0["0 (A)"]
+    N1["1 (B)"]
+    N2["2 (B)"]
+    N3["3 (A)"]
+    N4["4 (B)"]
 
-N0 ===|"合法: A - B"| N1
-N0 ===|"合法: A - B"| N2
-N0 -.->|"❌ 同色无效: A - A"| N3
-N2 -.->|"❌ 同色无效: B - B"| N4
+    N0 -->|"合法: A - B"| N1
+    N0 -->|"合法: A - B"| N2
+    N0 -.->|"❌ 同色断开: A - A"| N3
+    N2 -.->|"❌ 同色断开: B - B"| N4
 
-classDef valid fill:#d1fae5,stroke:#059669,stroke-width:2px;
-classDef invalid fill:#fee2e2,stroke:#dc2626,stroke-width:2px,stroke-dasharray: 5 5;
-classDef highlight fill:#fef3c7,stroke:#d97706,stroke-width:3px;
-
-class N0,N1,N2 highlight;
-class N3,N4 invalid;
+    style N0 fill:#fef3c7,stroke:#d97706,stroke-width:3px
+    style N1 fill:#d1fae5,stroke:#059669,stroke-width:2px
+    style N2 fill:#d1fae5,stroke:#059669,stroke-width:2px
+    style N3 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,stroke-dasharray: 5 5
+    style N4 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,stroke-dasharray: 5 5
 </div>
 
 <p>我们对每条边进行交替合法性检查：</p>
@@ -435,30 +439,30 @@ class N3,N4 invalid;
 <p>因此，原问题等价于：<strong>在所有合法的交替连通分量中，求每棵树的直径（最长简单路径包含的节点数），并取所有连通块直径的全局最大值</strong>。</p>
 <h3 id="3-2-树形-DP-状态定义与自底向上转移"><a href="#3-2-树形-DP-状态定义与自底向上转移" class="headerlink" title="3.2 树形 DP 状态定义与自底向上转移"></a>3.2 树形 DP 状态定义与自底向上转移</h3><p>我们无需显式拆图或删边，只需从树根出发做一次**后序深度优先搜索（Post-order DFS）**即可：</p>
 <ol>
-<li><p><strong>状态定义</strong>：<br>设 <code>dfs(u)</code> 返回以节点 $u$ 为起点、<strong>向其子树向下延伸</strong>的最长合法交替单链的顶点数。</p>
+<li><p><strong>状态定义</strong>：<br>设 <code>dfs(u)</code> 返回以节点 <code>u</code> 为起点、<strong>向其子树向下延伸</strong>的最长合法交替单链的顶点数。</p>
 <ul>
-<li>基础值：$u$ 自身单点即构成一条长度为 1 的链，初始 <code>max_down = 1</code>。</li>
+<li>基础值：节点 <code>u</code> 自身单点即构成一条长度为 1 的链，初始 <code>max_down = 1</code>。</li>
 </ul>
 </li>
-<li><p><strong>遍历子节点与交替校验</strong>：<br>遍历 $u$ 的每一个子节点 $v$：</p>
+<li><p><strong>遍历子节点与交替校验</strong>：<br>遍历节点 <code>u</code> 的每一个子节点 <code>v</code>：</p>
 <ul>
-<li>递归调用 <code>len_v = dfs(v)</code>，获取以 $v$ 为起点的最长向下链长。</li>
+<li>递归调用 <code>len_v = dfs(v)</code>，获取以 <code>v</code> 为起点的最长向下链长。</li>
 <li><strong>检查字符是否交替</strong>：<ul>
-<li>若 $s[u] \neq s[v]$：边 $(u, v)$ 有效，该链可以和 $u$ 拼接，向下延伸长度为 <code>1 + len_v</code>。</li>
-<li>若 $s[u] &#x3D;&#x3D; s[v]$：边 $(u, v)$ 无效，不能经由此边向上延展。但注意：<strong>子节点 $v$ 的内部依然可能包含长路径</strong>，因此必须递归执行 <code>dfs(v)</code>，只是在计算 $u$ 的链长时忽略该分支。</li>
+<li>若 <code>s[u] != s[v]</code>：边 <code>(u, v)</code> 有效，该链可以和 <code>u</code> 拼接，向下延伸长度为 <code>1 + len_v</code>。</li>
+<li>若 <code>s[u] == s[v]</code>：边 <code>(u, v)</code> 无效，不能经由此边向上延展。但注意：<strong>子节点 <code>v</code> 的内部依然可能包含长路径</strong>，因此必须递归执行 <code>dfs(v)</code>，只是在计算 <code>u</code> 的链长时忽略该分支。</li>
 </ul>
 </li>
 </ul>
 </li>
-<li><p><strong>维护前两大分支（拐角合并）</strong>：<br>在树中，任意一条简单路径必然在其<strong>最高节点</strong>（即路径上两端点的最近公共祖先 LCA，记为 $u$）发生拐弯或在此终止。<br>对于节点 $u$：</p>
+<li><p><strong>维护前两大分支（拐角合并）</strong>：<br>在树中，任意一条简单路径必然在其<strong>最高节点</strong>（即路径上两端点的最近公共祖先 LCA，记为 <code>u</code>）发生拐弯或在此终止。<br>对于节点 <code>u</code>：</p>
 <ul>
-<li>从所有满足 $s[u] \neq s[v]$ 的子节点中，维护向下的<strong>最长链 <code>first_max</code></strong> 与<strong>次长链 <code>second_max</code></strong>。</li>
-<li>以 $u$ 为最高转折点的最长交替路径包含的顶点数为：<br>$$\text{path_len} &#x3D; 1 + \text{first_max} + \text{second_max}$$</li>
-<li>全局答案 <code>ans</code> 在遍历过程中实时更新：<br>$$\text{ans} &#x3D; \max(\text{ans}, 1 + \text{first_max} + \text{second_max})$$</li>
+<li>从所有满足 <code>s[u] != s[v]</code> 的子节点中，维护向下的<strong>最长链 <code>first_max</code></strong> 与<strong>次长链 <code>second_max</code></strong>。</li>
+<li>以 <code>u</code> 为最高转折点的最长交替路径包含的顶点数为：<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">path_len = 1 + first_max + second_max</span><br></pre></td></tr></table></figure></li>
+<li>全局答案 <code>ans</code> 在遍历过程中实时更新：<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">ans = max(ans, 1 + first_max + second_max)</span><br></pre></td></tr></table></figure></li>
 </ul>
 </li>
-<li><p><strong>函数返回值</strong>：<br><code>dfs(u)</code> 向上层父节点返回单侧最长链：<br>$$\text{return } 1 + \text{first_max}$$</p>
-</li>
+<li><p><strong>函数返回值</strong>：<br><code>dfs(u)</code> 向上层父节点返回单侧最长链：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">return 1 + first_max</span><br></pre></td></tr></table></figure></li>
 </ol>
 <hr>
 <h2 id="4-交互式动画演示"><a href="#4-交互式动画演示" class="headerlink" title="4. 交互式动画演示"></a>4. 交互式动画演示</h2><p>为了更直观地理解树的构建、递归调用栈回溯、无效同色边剪枝以及最高点合并双分支的过程，推荐使用下方交互式可视化演示工具：</p>
@@ -481,8 +485,8 @@ class N3,N4 invalid;
 
 <h4 id="Go-实现关键细节说明："><a href="#Go-实现关键细节说明：" class="headerlink" title="Go 实现关键细节说明："></a>Go 实现关键细节说明：</h4><ol>
 <li><strong>动态寻根</strong>：不假定根节点一定为 0，而是遍历 <code>a</code> 数组通过 <code>parent == -1</code> 准确定位 <code>root</code>。</li>
-<li><strong>维护前两大变量</strong>：仅需两个整型变量 <code>firstMax</code> 和 <code>secondMax</code> 实时打擂台，空间复杂度 $O(1)$，优于排序子节点耗费的开销。</li>
-<li><strong>递归顺序</strong>：即便 $s[u] &#x3D;&#x3D; s[v]$，递归 <code>dfs(v)</code> 也必须先执行，以确保子树内的可能最优解被计算。</li>
+<li><strong>维护前两大变量</strong>：仅需两个整型变量 <code>firstMax</code> 和 <code>secondMax</code> 实时打擂台，空间复杂度 <code>O(1)</code>，优于排序子节点耗费的开销。</li>
+<li><strong>递归顺序</strong>：即便 <code>s[u] == s[v]</code>，递归 <code>dfs(v)</code> 也必须先执行，以确保子树内的可能最优解被计算。</li>
 </ol>
 <hr>
 <h3 id="5-2-Python-3-实现"><a href="#5-2-Python-3-实现" class="headerlink" title="5.2 Python 3 实现"></a>5.2 Python 3 实现</h3><p>Python 代码简洁直观，借助闭包与 <code>nonlocal</code> 维护全局结果。针对深度较大的极端退化树，可显式设置系统递归深度。</p>
@@ -490,17 +494,17 @@ class N3,N4 invalid;
 
 <hr>
 <h2 id="6-复杂度分析与常见边界坑点"><a href="#6-复杂度分析与常见边界坑点" class="headerlink" title="6. 复杂度分析与常见边界坑点"></a>6. 复杂度分析与常见边界坑点</h2><h3 id="6-1-复杂度分析"><a href="#6-1-复杂度分析" class="headerlink" title="6.1 复杂度分析"></a>6.1 复杂度分析</h3><ul>
-<li><strong>时间复杂度</strong>：$\mathcal{O}(n)$<ul>
-<li>构建邻接表遍历一次数组 $a$，耗时 $\mathcal{O}(n)$；</li>
+<li><strong>时间复杂度</strong>：<code>O(n)</code><ul>
+<li>构建邻接表遍历一次数组 <code>a</code>，耗时 <code>O(n)</code>；</li>
 <li>DFS 遍历中，树上的每个节点被访问一次，每条树边被检查一次；</li>
 <li>在每个节点上仅遍历其子节点并维护两个最大值，无额外嵌套循环；</li>
-<li>总体运行时间为严格的线性 $\mathcal{O}(n)$。</li>
+<li>总体运行时间为严格的线性 <code>O(n)</code>。</li>
 </ul>
 </li>
-<li><strong>空间复杂度</strong>：$\mathcal{O}(n)$<ul>
-<li>邻接表存储树结构需要 $\mathcal{O}(n)$ 空间；</li>
-<li>递归调用栈在树完全平衡时为 $\mathcal{O}(\log n)$，在最坏情况（退化成一条单链）下为 $\mathcal{O}(n)$；</li>
-<li>总体空间复杂度为 $\mathcal{O}(n)$。</li>
+<li><strong>空间复杂度</strong>：<code>O(n)</code><ul>
+<li>邻接表存储树结构需要 <code>O(n)</code> 空间；</li>
+<li>递归调用栈在树完全平衡时为 <code>O(log n)</code>，在最坏情况（退化成一条单链）下为 <code>O(n)</code>；</li>
+<li>总体空间复杂度为 <code>O(n)</code>。</li>
 </ul>
 </li>
 </ul>
@@ -515,7 +519,7 @@ class N3,N4 invalid;
 </li>
 <li><strong>同色分支提前截断导致漏解</strong>：<ul>
 <li>错误写法：在循环子节点前判断 <code>if s[u] == s[v]: continue</code>。</li>
-<li>危害：如果子节点 $v$ 与 $u$ 同色，边 $(u, v)$ 确实断开，但 $v$ 的<strong>子树内部</strong>完全可能存在极长的交替路径！因此必须先递归遍历子树，仅在向 $u$ 汇报与合并时忽略此边。</li>
+<li>危害：如果子节点 <code>v</code> 与 <code>u</code> 同色，边 <code>(u, v)</code> 确实断开，但 <code>v</code> 的<strong>子树内部</strong>完全可能存在极长的交替路径！因此必须先递归遍历子树，仅在向 <code>u</code> 汇报与合并时忽略此边。</li>
 </ul>
 </li>
 <li><strong>假设根节点为 0</strong>：<ul>
@@ -901,19 +905,18 @@ class N3,N4 invalid;
 
 <!-- mermaid -->
 
-  
-<script src="//cdn.jsdelivr.net/npm/mermaid@10.5.0/dist/mermaid.min.js"></script>
-
-
-
-
-
 
 <!-- pjax -->
 
 
 
   
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
     
   
     

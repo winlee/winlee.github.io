@@ -35,6 +35,12 @@
     
       
     
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
   
   <script>
     (function () {
@@ -52,7 +58,7 @@
   <script class="keep-theme-configurations">
     const KEEP = window.KEEP || {}
     KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
-    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null],"js":[null,"/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
     KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
     KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
     KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
@@ -378,15 +384,15 @@
 <div class="mermaid">
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
 flowchart TD
-H["hmap<br/>count / flags / B / hash0<br/>buckets / oldbuckets / nevacuate"]
-B0["bucket #0<br/>tophash[8] + key[8] + elem[8]"]
-B1["bucket #1"]
-B2["bucket #2^B-1"]
-O["overflow bucket<br/>继续链式挂接"]
-H -->|"buckets 数组（2^B 个）"| B0
-H --> B1
-H --> B2
-B0 -->|"overflow 指针"| O
+    H["hmap<br/>count / flags / B / hash0<br/>buckets / oldbuckets / nevacuate"]
+    B0["bucket #0<br/>tophash[8] + key[8] + elem[8]"]
+    B1["bucket #1"]
+    B2["bucket #2^B-1"]
+    O["overflow bucket<br/>继续链式挂接"]
+    H -->|"buckets 数组（2^B 个）"| B0
+    H --> B1
+    H --> B2
+    B0 -->|"overflow 指针"| O
 </div>
 
 <p>这种设计在 Go 1.23 及之前的默认实现中广为人知。Go 1.24 引入新的 Swiss Table 风格实现后，旧实现仍保留为实验切换选项（<code>GOEXPERIMENT=noswissmap</code>），可用于理解历史行为或进行对照测试，但不应再笼统称为当前默认布局。</p>
@@ -394,26 +400,26 @@ B0 -->|"overflow 指针"| O
 <div class="mermaid">
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
 flowchart TD
-M["Map<br/>used / seed / dirPtr / dirLen<br/>globalDepth / writing"]
-D["directory<br/>长度为 1 左移 globalDepth"]
-T1["table A（localDepth）"]
-T2["table B（localDepth）"]
-G["group：8 个 slot + 1 个 control word"]
-S["slot：一个 key + 一个 elem"]
-M -->|"H1 高位选目录项"| D
-D --> T1
-D --> T2
-T1 --> G
-G --> S
-G -.->|"探测序列继续找下一组"| G
+    M["Map<br/>used / seed / dirPtr / dirLen<br/>globalDepth / writing"]
+    D["directory<br/>长度为 1 左移 globalDepth"]
+    T1["table A（localDepth）"]
+    T2["table B（localDepth）"]
+    G["group：8 个 slot + 1 个 control word"]
+    S["slot：一个 key + 一个 elem"]
+    M -->|"H1 高位选目录项"| D
+    D --> T1
+    D --> T2
+    T1 --> G
+    G --> S
+    G -.->|"探测序列继续找下一组"| G
 </div>
 
 <div class="mermaid">
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
 flowchart LR
-H["哈希值"] --> H1["H1：高 57 位<br/>选目录项、起始 group"]
-H --> H2["H2：低 7 位<br/>写入 control word"]
-H2 --> C["一次位运算并行筛 8 个 slot<br/>再对候选做完整键比较"]
+    H["哈希值"] --> H1["H1：高 57 位<br/>选目录项、起始 group"]
+    H --> H2["H2：低 7 位<br/>写入 control word"]
+    H2 --> C["一次位运算并行筛 8 个 slot<br/>再对候选做完整键比较"]
 </div>
 
 <ul>
@@ -428,18 +434,18 @@ H2 --> C["一次位运算并行筛 8 个 slot<br/>再对候选做完整键比较
 <div class="mermaid">
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
 flowchart LR
-subgraph SM["sync.Map"]
-R["read：原子读取的只读部分<br/>命中时不必加锁"]
-D["dirty：需要 mu 保护的部分"]
-MU["mu：互斥锁"]
-MS["misses：未命中计数"]
-end
-L["Load"] -->|"命中"| R
-L -->|"未命中且 amended"| D
-W["Store / Delete"] --> MU
-MU --> D
-D -->|"未命中达到阈值，提升为 read"| R
-L -.-> MS
+    subgraph SM["sync.Map"]
+        R["read：原子读取的只读部分<br/>命中时不必加锁"]
+        D["dirty：需要 mu 保护的部分"]
+        MU["mu：互斥锁"]
+        MS["misses：未命中计数"]
+    end
+    L["Load"] -->|"命中"| R
+    L -->|"未命中且 amended"| D
+    W["Store / Delete"] --> MU
+    MU --> D
+    D -->|"未命中达到阈值，提升为 read"| R
+    L -.-> MS
 </div>
 
 <p>Go 1.24 改进了 <code>sync.Map</code> 的实现，发布说明提到对修改操作，尤其是大型 map 中修改不相交键，以及低竞争读取的启动阶段进行了优化。Go 1.25.12 源码中，<code>sync.Map</code> 仍默认使用 read&#x2F;dirty 结构；另一个基于 Hash Trie 的实现位于实验 build tag <code>goexperiment.synchashtriemap</code> 下。因此，讲“并发支持演进”时应区分标准 API 契约、正式版本默认实现和实验性实现，不能把实验代码误写成默认行为。</p>
@@ -835,19 +841,18 @@ L -.-> MS
 
 <!-- mermaid -->
 
-  
-<script src="//cdn.jsdelivr.net/npm/mermaid@10.5.0/dist/mermaid.min.js"></script>
-
-
-
-
-
 
 <!-- pjax -->
 
 
 
   
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
     
   
     
