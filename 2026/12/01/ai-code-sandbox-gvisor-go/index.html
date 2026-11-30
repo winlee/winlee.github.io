@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      AI 生成代码的沙箱隔离架构：从 Docker 隐患到 Go + gVisor 落地实战 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            AI 生成代码的沙箱隔离架构：从 Docker 隐患到 Go + gVisor 落地实战
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2026-12-01</span>
+      </span>
+
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/go/">go</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/AI/">AI</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Agent/">Agent</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/gVisor/">gVisor</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Docker/">Docker</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AE%89%E5%85%A8%E6%9E%B6%E6%9E%84/">安全架构</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>4.5k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>19 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>在构建基于大语言模型（LLM）的智能体（AI Agent）、智能数据分析助手或 Code Interpreter 时，让模型“自主编写并执行代码”已成为标配能力。然而，直接将概率模型生成的任意代码丢给服务器执行，无异于在生产集群中埋下一颗定时炸弹。</p>
+<p>本文源自社区关于“AI 生成代码沙箱隔离风险”的深入探讨，系统剖析单纯使用 Docker 容器的隔离盲区，对比主流沙箱技术选型（Firecracker vs gVisor vs Docker），并提供一套基于 <strong>Go + Docker SDK + gVisor (runsc)</strong> 的完整生产级轻量沙箱实践方案。</p>
+<span id="more"></span>
+
+<h2 id="1-为什么-AI-动态执行代码是颗“定时炸弹”？"><a href="#1-为什么-AI-动态执行代码是颗“定时炸弹”？" class="headerlink" title="1. 为什么 AI 动态执行代码是颗“定时炸弹”？"></a>1. 为什么 AI 动态执行代码是颗“定时炸弹”？</h2><p>在技术方案评审中，常常会看到很多团队仅仅使用 <code>exec()</code>、本地子进程（<code>subprocess.Popen</code>）配合临时目录来执行 LLM 生成的 Python 脚本。这种做法在多租户生产环境中存在致命的安全隐患：</p>
+<div class="mermaid">
+flowchart TD
+    LLM["LLM 动态生成 Python 代码"] --> R1["风险 1: 提示词注入攻击<br/>(恶意探测宿主环境)"]
+    LLM --> R2["风险 2: 正则回溯灾难 (ReDoS)<br/>(CPU 瞬间 100%)"]
+    LLM --> R3["风险 3: Fork 炸弹 / 死循环<br/>(耗尽系统 PID 与资源)"]
+    LLM --> R4["风险 4: 磁盘与内存打爆<br/>(单任务搞垮同节点其他租户)"]
+
+    R1 --> Crash["💥 宿主机沦陷 / 进程逃逸 / 多租户相互影响"]
+    R2 --> Crash
+    R3 --> Crash
+    R4 --> Crash
+
+    style LLM fill:#e0f2fe,stroke:#0284c7,stroke-width:2px
+    style Crash fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+</div>
+
+<p>核心原则只有一个：<strong>必须将模型生成的代码视为完全不可信的敌意输入</strong>。任何缺乏独立内核级阻断、资源配额限制和默认网络禁用的环境，都是不可接受的。</p>
+<hr>
+<h2 id="2-Docker-容器隔离的本质与局限性"><a href="#2-Docker-容器隔离的本质与局限性" class="headerlink" title="2. Docker 容器隔离的本质与局限性"></a>2. Docker 容器隔离的本质与局限性</h2><p>很多开发者的第一反应是：“加一层 Docker 容器不就安全了吗？”</p>
+<p><strong>答案是：Docker 的隔离并不彻底，它无法作为完全不可信代码的终极安全边界。</strong></p>
+<h3 id="2-1-Docker-隔离的底层机制"><a href="#2-1-Docker-隔离的底层机制" class="headerlink" title="2.1 Docker 隔离的底层机制"></a>2.1 Docker 隔离的底层机制</h3><p>Docker 默认的底层运行时是 <code>runc</code>，它本质上只是依赖 Linux 内核提供的进程级约束：</p>
+<ol>
+<li><strong>Linux Namespaces</strong>（PID、Mount、Network、IPC、UTS、User）：隔离进程的视野，让容器以为自己拥有独立的根文件系统和网络协议栈。</li>
+<li><strong>cgroups</strong>（Control Groups）：限制进程组的 CPU、内存、I&#x2F;O 等物理资源使用上限。</li>
+<li><strong>安全加固层</strong>：通过 Seccomp 过滤系统调用、丢弃 Linux Capabilities、启用 AppArmor&#x2F;SELinux。</li>
+</ol>
+<h3 id="2-2-根本命门：共享宿主机-Linux-内核"><a href="#2-2-根本命门：共享宿主机-Linux-内核" class="headerlink" title="2.2 根本命门：共享宿主机 Linux 内核"></a>2.2 根本命门：共享宿主机 Linux 内核</h3><p>Docker 容器内的所有进程，其发起的系统调用<strong>最终依然直接由宿主机的 Linux 内核响应</strong>：</p>
+<div class="mermaid">
+flowchart TD
+    subgraph Host["宿主机 (Host)"]
+        subgraph DockerEngine["标准 Docker (runc)"]
+            C1["容器 A (LLM 代码)"]
+            C2["容器 B (正常业务)"]
+        end
+        Kernel["⚠️ 共享宿主机 Linux 内核 (Host Kernel)"]
+        C1 -->|"直接发起 Syscall (存在逃逸风险)"| Kernel
+        C2 -->|"直接发起 Syscall"| Kernel
+    end
+
+    style Kernel fill:#fef3c7,stroke:#d97706,stroke-width:3px
+</div>
+
+<p>只要宿主机内核暴露出未修补的 0-Day 漏洞（如历史上的 Dirty COW、Dirty Pipe 等特权提升漏洞）或容器运行时出现逻辑越权漏洞，攻击者即可通过恶意代码直接击穿容器壁，逃逸到宿主机上并掌控同一节点上的所有其他租户数据。</p>
+<p>对于可信业务微服务，Docker 已经足够；但对于运行由 Prompt 注入可能诱导生成的未知代码，<strong>共享内核就是最大的安全敞口</strong>。</p>
+<hr>
+<h2 id="3-隔离分级与主流技术选型"><a href="#3-隔离分级与主流技术选型" class="headerlink" title="3. 隔离分级与主流技术选型"></a>3. 隔离分级与主流技术选型</h2><p>面对不可信代码执行，业内存在清晰的隔离梯度矩阵：</p>
+<table>
+<thead>
+<tr>
+<th align="left">方案</th>
+<th align="left">隔离原理</th>
+<th align="left">启动延迟</th>
+<th align="left">硬件虚拟化依赖</th>
+<th align="left">适用场景</th>
+<th align="left">推荐程度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Firecracker microVM</strong></td>
+<td align="left">独立轻量 Guest 内核 + KVM 硬件虚拟化</td>
+<td align="left">100–200ms</td>
+<td align="left">需要（Nested Virtualization）</td>
+<td align="left">公有云多租户、最高安全生产级（AWS Lambda &#x2F; E2B 底层）</td>
+<td align="left"><strong>首选</strong>（若环境支持 KVM）</td>
+</tr>
+<tr>
+<td align="left"><strong>gVisor (runsc)</strong></td>
+<td align="left">用户态独立内核拦截所有 Syscall</td>
+<td align="left">300–800ms</td>
+<td align="left"><strong>无需</strong>（纯软件拦截）</td>
+<td align="left">云原生 K8s、无嵌套虚拟化支持的云服务器</td>
+<td align="left"><strong>首选</strong>（通用自建）</td>
+</tr>
+<tr>
+<td align="left"><strong>强化版 Docker (runc)</strong></td>
+<td align="left">共享内核 + 极端权限与能力裁剪</td>
+<td align="left">200–500ms</td>
+<td align="left">无需</td>
+<td align="left">内部低敏感工具、信任边界明确的场景</td>
+<td align="left">最低可接受底线</td>
+</tr>
+<tr>
+<td align="left"><strong>进程内沙箱 (exec&#x2F;RestrictedPython)</strong></td>
+<td align="left">解释器 AST 检查与内置白名单</td>
+<td align="left">&lt; 5ms</td>
+<td align="left">无需</td>
+<td align="left">仅用于本地原型演示</td>
+<td align="left">❌ <strong>严禁用于生产</strong></td>
+</tr>
+</tbody></table>
+<h3 id="为什么选择-gVisor？"><a href="#为什么选择-gVisor？" class="headerlink" title="为什么选择 gVisor？"></a>为什么选择 gVisor？</h3><p>虽然 Firecracker 具备最强的硬件级隔离，但许多团队运行在公有云的标准虚拟机上（未开启嵌套虚拟化），无法直接启用 KVM。</p>
+<p><strong>gVisor 是由 Google 开源的容器运行时</strong>，其核心组件 <code>runsc</code> 实现了一个独立运行在用户态的轻量内核（Sentry）：</p>
+<ul>
+<li>容器发起的各种 Linux 系统调用被 Sentry 直接捕获并用 Go 语言重新实现；</li>
+<li>只有极少数受控的合法调用才会被桥接到宿主机内核；</li>
+<li>彻底斩断了不可信代码直接与宿主机内核交互的路径，阻断内核逃逸。</li>
+</ul>
+<hr>
+<h2 id="4-沙箱架构设计与安全控制底线"><a href="#4-沙箱架构设计与安全控制底线" class="headerlink" title="4. 沙箱架构设计与安全控制底线"></a>4. 沙箱架构设计与安全控制底线</h2><p>在生产环境中实现沙箱，必须严格落地以下 6 条硬性约束：</p>
+<ol>
+<li><strong>瞬时生命周期（Ephemeral）</strong>：每一次代码执行均创建全新的独立容器，执行结束立刻强制销毁，绝不跨请求复用容器状态。</li>
+<li><strong>严苛资源硬顶（Hard Limits）</strong>：<ul>
+<li>限制 NanoCPUs（如 0.5 核）与内存限制（如 256MB&#x2F;512MB）；</li>
+<li>必须限制进程数 <code>pids-limit</code>（防止 Fork 炸弹）；</li>
+<li>必须限制临时文件系统大小（防止写爆磁盘）。</li>
+</ul>
+</li>
+<li><strong>网络默认拒绝（Default Deny）</strong>：容器默认启动参数 <code>--network=none</code>。若业务确需拉取数据，必须走集中式白名单反向代理，密钥严禁传入沙箱。</li>
+<li><strong>根文件系统全只读（Read-only Rootfs）</strong>：容器系统镜像完全只读，仅允许向内存映射的局部 <code>tmpfs</code> 写入临时产物。</li>
+<li><strong>权限降至最低（Principle of Least Privilege）</strong>：<ul>
+<li>非 root 用户运行；</li>
+<li><code>--cap-drop=ALL</code> 丢弃所有 Linux Capability；</li>
+<li>开启 <code>--security-opt=no-new-privileges</code> 阻断特权提升。</li>
+</ul>
+</li>
+<li><strong>输出截断与结构化指标回传</strong>：采集标准输出并严格截断，回传结构化状态，供大模型自我反思（Self-Correction）与修复代码。</li>
+</ol>
+<div class="mermaid">
+flowchart LR
+    subgraph Agent["LLM Agent 调度层"]
+        LLM["大模型任务"] --> Pool["SandboxPool (并发池 / 信号量)"]
+    end
+
+    subgraph Runtime["Go 执行引擎 (Executor)"]
+        Pool --> Worker["RunPythonCode"]
+        Worker --> Bind["只读 Bind Mount 代码与数据"]
+    end
+
+    subgraph Sandboxes["gVisor 安全沙箱 (runsc)"]
+        Bind --> Sentry["runsc Sentry (用户态虚拟内核)"]
+        Sentry --> Py["Python 隔离进程<br/>(网络阻断 / 只读根 / 资源硬顶)"]
+    end
+
+    subgraph Output["结构化反馈结果"]
+        Py --> Res["ExecResult 结构体<br/>(ExitCode, Stdout, Stderr, OOM, Timeout)"]
+        Res --> LLM
+    end
+
+    style Sentry fill:#d1fae5,stroke:#059669,stroke-width:2px
+    style Res fill:#fef3c7,stroke:#d97706,stroke-width:2px
+</div>
+
+<hr>
+<h2 id="5-生产级实战：Go-gVisor-沙箱完整实现"><a href="#5-生产级实战：Go-gVisor-沙箱完整实现" class="headerlink" title="5. 生产级实战：Go + gVisor 沙箱完整实现"></a>5. 生产级实战：Go + gVisor 沙箱完整实现</h2><h3 id="5-1-环境前置准备（安装-runsc）"><a href="#5-1-环境前置准备（安装-runsc）" class="headerlink" title="5.1 环境前置准备（安装 runsc）"></a>5.1 环境前置准备（安装 runsc）</h3><p>在宿主机（Ubuntu &#x2F; Debian 示例）上安装并配置 gVisor 运行时：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 1. 下载并安装 gVisor 二进制文件</span></span><br><span class="line">curl -fsSL https://gvisor.dev/archive.key | <span class="built_in">sudo</span> gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg</span><br><span class="line"><span class="built_in">echo</span> <span class="string">&quot;deb [arch=<span class="subst">$(dpkg --print-architecture)</span> signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main&quot;</span> | <span class="built_in">sudo</span> <span class="built_in">tee</span> /etc/apt/sources.list.d/gvisor.list</span><br><span class="line"><span class="built_in">sudo</span> apt update &amp;&amp; <span class="built_in">sudo</span> apt install -y runsc</span><br><span class="line"></span><br><span class="line"><span class="comment"># 2. 将 runsc 注册为 Docker 的备选运行时</span></span><br><span class="line"><span class="built_in">sudo</span> runsc install</span><br><span class="line"><span class="built_in">sudo</span> systemctl restart docker</span><br><span class="line"></span><br><span class="line"><span class="comment"># 3. 验证安装成功</span></span><br><span class="line">docker run --<span class="built_in">rm</span> --runtime=runsc ubuntu dmesg | grep -i gvisor</span><br><span class="line"><span class="comment"># 应输出: &quot;Starting gVisor...&quot;</span></span><br></pre></td></tr></table></figure>
+
+<hr>
+<h3 id="5-2-核心代码实现"><a href="#5-2-核心代码实现" class="headerlink" title="5.2 核心代码实现"></a>5.2 核心代码实现</h3><p>本方案包含三大关键生产级能力：</p>
+<ol>
+<li><strong>动态文件&#x2F;代码挂载</strong>：在宿主机生成隔离的只读代码与输入文件，安全 Bind Mount 进沙箱；</li>
+<li><strong>结构化回传对象 <code>ExecResult</code></strong>：细分退出码、超时（Timeout）、内存打爆（OOMKilled）与执行耗时，方便模型消费；</li>
+<li><strong>池化预热与并发控制 <code>SandboxPool</code></strong>：通过 Channel 信号量控制最大并发，启动期预拉取镜像避免冷启动。</li>
+</ol>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">package</span> main</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> (</span><br><span class="line">	<span class="string">&quot;bytes&quot;</span></span><br><span class="line">	<span class="string">&quot;context&quot;</span></span><br><span class="line">	<span class="string">&quot;fmt&quot;</span></span><br><span class="line">	<span class="string">&quot;io&quot;</span></span><br><span class="line">	<span class="string">&quot;log&quot;</span></span><br><span class="line">	<span class="string">&quot;os&quot;</span></span><br><span class="line">	<span class="string">&quot;path/filepath&quot;</span></span><br><span class="line">	<span class="string">&quot;sync&quot;</span></span><br><span class="line">	<span class="string">&quot;time&quot;</span></span><br><span class="line"></span><br><span class="line">	<span class="string">&quot;github.com/docker/docker/api/types/container&quot;</span></span><br><span class="line">	<span class="string">&quot;github.com/docker/docker/api/types/image&quot;</span></span><br><span class="line">	<span class="string">&quot;github.com/docker/docker/api/types/mount&quot;</span></span><br><span class="line">	<span class="string">&quot;github.com/docker/docker/client&quot;</span></span><br><span class="line">	<span class="string">&quot;github.com/docker/docker/pkg/stdcopy&quot;</span></span><br><span class="line">	<span class="string">&quot;github.com/google/uuid&quot;</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="comment">// ==================== 1. 结构化执行结果（供 LLM 消费） ====================</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// ExecResult 封装代码沙箱的执行结果</span></span><br><span class="line"><span class="keyword">type</span> ExecResult <span class="keyword">struct</span> &#123;</span><br><span class="line">	ExitCode    <span class="type">int64</span>         <span class="string">`json:&quot;exit_code&quot;`</span></span><br><span class="line">	Stdout      <span class="type">string</span>        <span class="string">`json:&quot;stdout&quot;`</span></span><br><span class="line">	Stderr      <span class="type">string</span>        <span class="string">`json:&quot;stderr&quot;`</span></span><br><span class="line">	TimedOut    <span class="type">bool</span>          <span class="string">`json:&quot;timed_out&quot;`</span></span><br><span class="line">	OOMKilled   <span class="type">bool</span>          <span class="string">`json:&quot;oom_killed&quot;`</span></span><br><span class="line">	Duration    time.Duration <span class="string">`json:&quot;duration_ms&quot;`</span></span><br><span class="line">	Error       <span class="type">string</span>        <span class="string">`json:&quot;error,omitempty&quot;`</span></span><br><span class="line">	ContainerID <span class="type">string</span>        <span class="string">`json:&quot;container_id,omitempty&quot;`</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *ExecResult)</span></span> String() <span class="type">string</span> &#123;</span><br><span class="line">	<span class="keyword">return</span> fmt.Sprintf(<span class="string">&quot;ExitCode=%d TimedOut=%v OOM=%v Duration=%v\nStdout:\n%s\nStderr:\n%s&quot;</span>,</span><br><span class="line">		r.ExitCode, r.TimedOut, r.OOMKilled, r.Duration, r.Stdout, r.Stderr)</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// ==================== 2. 沙箱配置 ====================</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// SandboxConfig 运行时资源与环境配置</span></span><br><span class="line"><span class="keyword">type</span> SandboxConfig <span class="keyword">struct</span> &#123;</span><br><span class="line">	Image           <span class="type">string</span>        <span class="comment">// 沙箱基础镜像，默认 python:3.12-slim</span></span><br><span class="line">	MemoryMB        <span class="type">int64</span>         <span class="comment">// 内存上限（MB）</span></span><br><span class="line">	NanoCPUs        <span class="type">int64</span>         <span class="comment">// CPU 上限（0.5 核 = 500,000,000）</span></span><br><span class="line">	PidsLimit       <span class="type">int64</span>         <span class="comment">// 最大进程并发数</span></span><br><span class="line">	Timeout         time.Duration <span class="comment">// 执行超时上限</span></span><br><span class="line">	NetworkDisabled <span class="type">bool</span>          <span class="comment">// 是否禁用网络通信</span></span><br><span class="line">	WorkDir         <span class="type">string</span>        <span class="comment">// 容器内工作目录</span></span><br><span class="line">	MaxOutputBytes  <span class="type">int64</span>         <span class="comment">// 标准输出截断上限，防止炸穿 LLM Token 上限</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// DefaultConfig 默认生产安全配置</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">DefaultConfig</span><span class="params">()</span></span> SandboxConfig &#123;</span><br><span class="line">	<span class="keyword">return</span> SandboxConfig&#123;</span><br><span class="line">		Image:           <span class="string">&quot;python:3.12-slim&quot;</span>,</span><br><span class="line">		MemoryMB:        <span class="number">256</span>,</span><br><span class="line">		NanoCPUs:        <span class="number">500_000_000</span>, <span class="comment">// 0.5 CPU</span></span><br><span class="line">		PidsLimit:       <span class="number">64</span>,          <span class="comment">// 限制 PID，防 fork 炸弹</span></span><br><span class="line">		Timeout:         <span class="number">20</span> * time.Second,</span><br><span class="line">		NetworkDisabled: <span class="literal">true</span>, <span class="comment">// 默认禁网</span></span><br><span class="line">		WorkDir:         <span class="string">&quot;/workspace&quot;</span>,</span><br><span class="line">		MaxOutputBytes:  <span class="number">16</span> * <span class="number">1024</span>, <span class="comment">// 截断至 16KB</span></span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// ==================== 3. 沙箱执行器 ====================</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// SandboxExecutor 负责单次容器调度的核心组件</span></span><br><span class="line"><span class="keyword">type</span> SandboxExecutor <span class="keyword">struct</span> &#123;</span><br><span class="line">	cli    *client.Client</span><br><span class="line">	config SandboxConfig</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// NewSandboxExecutor 初始化执行器</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">NewSandboxExecutor</span><span class="params">(cfg SandboxConfig)</span></span> (*SandboxExecutor, <span class="type">error</span>) &#123;</span><br><span class="line">	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, fmt.Errorf(<span class="string">&quot;failed to init docker client: %w&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> &amp;SandboxExecutor&#123;cli: cli, config: cfg&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(e *SandboxExecutor)</span></span> Close() <span class="type">error</span> &#123;</span><br><span class="line">	<span class="keyword">return</span> e.cli.Close()</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// RunPythonCode 执行 Python 代码并支持主机文件只读挂载</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(e *SandboxExecutor)</span></span> RunPythonCode(ctx context.Context, code <span class="type">string</span>, hostFiles <span class="keyword">map</span>[<span class="type">string</span>]<span class="type">string</span>) (*ExecResult, <span class="type">error</span>) &#123;</span><br><span class="line">	start := time.Now()</span><br><span class="line">	result := &amp;ExecResult&#123;&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 1. 创建宿主机独立临时目录存放代码，执行后立即回收</span></span><br><span class="line">	tmpDir, err := os.MkdirTemp(<span class="string">&quot;&quot;</span>, <span class="string">&quot;gvisor-sandbox-*&quot;</span>)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, fmt.Errorf(<span class="string">&quot;failed to create temp dir: %w&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">defer</span> os.RemoveAll(tmpDir)</span><br><span class="line"></span><br><span class="line">	codeFile := filepath.Join(tmpDir, <span class="string">&quot;main.py&quot;</span>)</span><br><span class="line">	<span class="keyword">if</span> err := os.WriteFile(codeFile, []<span class="type">byte</span>(code), <span class="number">0644</span>); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, fmt.Errorf(<span class="string">&quot;failed to write code file: %w&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 2. 装配只读挂载点</span></span><br><span class="line">	<span class="keyword">var</span> mounts []mount.Mount</span><br><span class="line">	mounts = <span class="built_in">append</span>(mounts, mount.Mount&#123;</span><br><span class="line">		Type:     mount.TypeBind,</span><br><span class="line">		Source:   codeFile,</span><br><span class="line">		Target:   filepath.Join(e.config.WorkDir, <span class="string">&quot;main.py&quot;</span>),</span><br><span class="line">		ReadOnly: <span class="literal">true</span>, <span class="comment">// 核心代码只读</span></span><br><span class="line">	&#125;)</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 挂载用户输入的外部只读依赖文件</span></span><br><span class="line">	<span class="keyword">for</span> hostPath, containerPath := <span class="keyword">range</span> hostFiles &#123;</span><br><span class="line">		mounts = <span class="built_in">append</span>(mounts, mount.Mount&#123;</span><br><span class="line">			Type:     mount.TypeBind,</span><br><span class="line">			Source:   hostPath,</span><br><span class="line">			Target:   containerPath,</span><br><span class="line">			ReadOnly: <span class="literal">true</span>,</span><br><span class="line">		&#125;)</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 3. 构造安全加固的 HostConfig</span></span><br><span class="line">	hostConfig := &amp;container.HostConfig&#123;</span><br><span class="line">		Runtime:        <span class="string">&quot;runsc&quot;</span>, <span class="comment">// 核心：切换至 gVisor 独立内核运行时</span></span><br><span class="line">		AutoRemove:     <span class="literal">true</span>,    <span class="comment">// 容器退出时自动清除底层元数据</span></span><br><span class="line">		NetworkMode:    <span class="string">&quot;none&quot;</span>,  <span class="comment">// 阻断外部网络通信</span></span><br><span class="line">		ReadonlyRootfs: <span class="literal">true</span>,    <span class="comment">// 根文件系统完全只读</span></span><br><span class="line">		Mounts:         mounts,</span><br><span class="line">		Tmpfs: <span class="keyword">map</span>[<span class="type">string</span>]<span class="type">string</span>&#123;</span><br><span class="line">			<span class="string">&quot;/tmp&quot;</span>:                      <span class="string">&quot;size=64m,rw&quot;</span>, <span class="comment">// 仅保留内存隔离的受限 tmp 空间</span></span><br><span class="line">			e.config.WorkDir + <span class="string">&quot;/out&quot;</span>:   <span class="string">&quot;size=32m,rw&quot;</span>, <span class="comment">// 用于脚本输出文件的临时目录</span></span><br><span class="line">		&#125;,</span><br><span class="line">		Resources: container.Resources&#123;</span><br><span class="line">			Memory:    e.config.MemoryMB * <span class="number">1024</span> * <span class="number">1024</span>,</span><br><span class="line">			NanoCPUs:  e.config.NanoCPUs,</span><br><span class="line">			PidsLimit: &amp;e.config.PidsLimit,</span><br><span class="line">		&#125;,</span><br><span class="line">		SecurityOpt: []<span class="type">string</span>&#123;<span class="string">&quot;no-new-privileges:true&quot;</span>&#125;,</span><br><span class="line">		CapDrop:     []<span class="type">string</span>&#123;<span class="string">&quot;ALL&quot;</span>&#125;, <span class="comment">// 剥离所有 Linux capabilities</span></span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> !e.config.NetworkDisabled &#123;</span><br><span class="line">		hostConfig.NetworkMode = <span class="string">&quot;bridge&quot;</span></span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	containerName := fmt.Sprintf(<span class="string">&quot;gvisor-%s&quot;</span>, uuid.New().String()[:<span class="number">8</span>])</span><br><span class="line">	resp, err := e.cli.ContainerCreate(ctx,</span><br><span class="line">		&amp;container.Config&#123;</span><br><span class="line">			Image:      e.config.Image,</span><br><span class="line">			Cmd:        []<span class="type">string</span>&#123;<span class="string">&quot;python&quot;</span>, filepath.Join(e.config.WorkDir, <span class="string">&quot;main.py&quot;</span>)&#125;,</span><br><span class="line">			WorkingDir: e.config.WorkDir,</span><br><span class="line">			Tty:        <span class="literal">false</span>,</span><br><span class="line">		&#125;,</span><br><span class="line">		hostConfig,</span><br><span class="line">		<span class="literal">nil</span>,</span><br><span class="line">		<span class="literal">nil</span>,</span><br><span class="line">		containerName,</span><br><span class="line">	)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		result.Error = err.Error()</span><br><span class="line">		<span class="keyword">return</span> result, err</span><br><span class="line">	&#125;</span><br><span class="line">	result.ContainerID = resp.ID</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 4. 启动容器</span></span><br><span class="line">	<span class="keyword">if</span> err := e.cli.ContainerStart(ctx, resp.ID, container.StartOptions&#123;&#125;); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		result.Error = err.Error()</span><br><span class="line">		<span class="keyword">return</span> result, err</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 5. 带有超时的等待机制</span></span><br><span class="line">	timeoutCtx, cancel := context.WithTimeout(ctx, e.config.Timeout)</span><br><span class="line">	<span class="keyword">defer</span> cancel()</span><br><span class="line"></span><br><span class="line">	statusCh, errCh := e.cli.ContainerWait(timeoutCtx, resp.ID, container.WaitConditionNotRunning)</span><br><span class="line"></span><br><span class="line">	<span class="keyword">select</span> &#123;</span><br><span class="line">	<span class="keyword">case</span> waitErr := &lt;-errCh:</span><br><span class="line">		<span class="keyword">if</span> waitErr != <span class="literal">nil</span> &#123;</span><br><span class="line">			<span class="comment">// 超时触发或上下文被取消，强制发送 SIGKILL 终止沙箱</span></span><br><span class="line">			_ = e.cli.ContainerKill(context.Background(), resp.ID, <span class="string">&quot;SIGKILL&quot;</span>)</span><br><span class="line">			result.TimedOut = <span class="literal">true</span></span><br><span class="line">			result.Error = <span class="string">&quot;execution timed out or context canceled&quot;</span></span><br><span class="line">		&#125;</span><br><span class="line">	<span class="keyword">case</span> st := &lt;-statusCh:</span><br><span class="line">		result.ExitCode = st.StatusCode</span><br><span class="line">		<span class="keyword">if</span> st.Error != <span class="literal">nil</span> &#123;</span><br><span class="line">			result.Error = st.Error.Message</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	result.Duration = time.Since(start)</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 6. 获取标准输出流，并做安全截断</span></span><br><span class="line">	out, err := e.cli.ContainerLogs(context.Background(), resp.ID, container.LogsOptions&#123;</span><br><span class="line">		ShowStdout: <span class="literal">true</span>,</span><br><span class="line">		ShowStderr: <span class="literal">true</span>,</span><br><span class="line">	&#125;)</span><br><span class="line">	<span class="keyword">if</span> err == <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">defer</span> out.Close()</span><br><span class="line">		<span class="keyword">var</span> stdout, stderr bytes.Buffer</span><br><span class="line">		<span class="comment">// Docker 日志流包含多路复用头，需使用 stdcopy 拆分 stdout 和 stderr</span></span><br><span class="line">		_, _ = stdcopy.StdCopy(&amp;stdout, &amp;stderr, out)</span><br><span class="line"></span><br><span class="line">		result.Stdout = truncateOutput(stdout.String(), e.config.MaxOutputBytes)</span><br><span class="line">		result.Stderr = truncateOutput(stderr.String(), e.config.MaxOutputBytes)</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 7. 检查是否触发 OOM</span></span><br><span class="line">	inspect, err := e.cli.ContainerInspect(context.Background(), resp.ID)</span><br><span class="line">	<span class="keyword">if</span> err == <span class="literal">nil</span> &amp;&amp; inspect.State != <span class="literal">nil</span> &#123;</span><br><span class="line">		result.OOMKilled = inspect.State.OOMKilled</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> result, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// truncateOutput 截断输出，避免大模型 Token 爆仓</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">truncateOutput</span><span class="params">(s <span class="type">string</span>, maxBytes <span class="type">int64</span>)</span></span> <span class="type">string</span> &#123;</span><br><span class="line">	<span class="keyword">if</span> <span class="type">int64</span>(<span class="built_in">len</span>(s)) &lt;= maxBytes &#123;</span><br><span class="line">		<span class="keyword">return</span> s</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> s[:maxBytes] + <span class="string">&quot;\n... [Output truncated by Sandbox limit]&quot;</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// ==================== 4. 池化预热与并发控制 ====================</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// SandboxPool 控制全局执行并发，并预热沙箱运行镜像</span></span><br><span class="line"><span class="keyword">type</span> SandboxPool <span class="keyword">struct</span> &#123;</span><br><span class="line">	executor  *SandboxExecutor</span><br><span class="line">	sem       <span class="keyword">chan</span> <span class="keyword">struct</span>&#123;&#125;</span><br><span class="line">	imageOnce sync.Once</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// NewSandboxPool 创建沙箱连接池</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">NewSandboxPool</span><span class="params">(maxConcurrent <span class="type">int</span>, cfg SandboxConfig)</span></span> (*SandboxPool, <span class="type">error</span>) &#123;</span><br><span class="line">	exec, err := NewSandboxExecutor(cfg)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, err</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	pool := &amp;SandboxPool&#123;</span><br><span class="line">		executor: exec,</span><br><span class="line">		sem:      <span class="built_in">make</span>(<span class="keyword">chan</span> <span class="keyword">struct</span>&#123;&#125;, maxConcurrent),</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 异步预拉取镜像，消除首包冷启动开销</span></span><br><span class="line">	<span class="keyword">go</span> pool.Warmup(context.Background())</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> pool, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// Warmup 预热容器镜像</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(p *SandboxPool)</span></span> Warmup(ctx context.Context) &#123;</span><br><span class="line">	p.imageOnce.Do(<span class="function"><span class="keyword">func</span><span class="params">()</span></span> &#123;</span><br><span class="line">		log.Printf(<span class="string">&quot;[SandboxPool] 正在预拉取沙箱基础镜像: %s&quot;</span>, p.executor.config.Image)</span><br><span class="line">		reader, err := p.executor.cli.ImagePull(ctx, p.executor.config.Image, image.PullOptions&#123;&#125;)</span><br><span class="line">		<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">			log.Printf(<span class="string">&quot;[SandboxPool] 镜像拉取警告: %v&quot;</span>, err)</span><br><span class="line">			<span class="keyword">return</span></span><br><span class="line">		&#125;</span><br><span class="line">		<span class="keyword">defer</span> reader.Close()</span><br><span class="line">		_, _ = io.Copy(io.Discard, reader)</span><br><span class="line">		log.Printf(<span class="string">&quot;[SandboxPool] 基础镜像预热完成！&quot;</span>)</span><br><span class="line">	&#125;)</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// Run 获取并发许可并执行代码</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(p *SandboxPool)</span></span> Run(ctx context.Context, code <span class="type">string</span>, hostFiles <span class="keyword">map</span>[<span class="type">string</span>]<span class="type">string</span>) (*ExecResult, <span class="type">error</span>) &#123;</span><br><span class="line">	<span class="keyword">select</span> &#123;</span><br><span class="line">	<span class="keyword">case</span> p.sem &lt;- <span class="keyword">struct</span>&#123;&#125;&#123;&#125;:</span><br><span class="line">		<span class="keyword">defer</span> <span class="function"><span class="keyword">func</span><span class="params">()</span></span> &#123; &lt;-p.sem &#125;()</span><br><span class="line">	<span class="keyword">case</span> &lt;-ctx.Done():</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, ctx.Err()</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> p.executor.RunPythonCode(ctx, code, hostFiles)</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(p *SandboxPool)</span></span> Close() <span class="type">error</span> &#123;</span><br><span class="line">	<span class="keyword">return</span> p.executor.Close()</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// ==================== 5. 使用演示 ====================</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">main</span><span class="params">()</span></span> &#123;</span><br><span class="line">	cfg := DefaultConfig()</span><br><span class="line">	cfg.Timeout = <span class="number">15</span> * time.Second</span><br><span class="line">	cfg.MemoryMB = <span class="number">256</span></span><br><span class="line"></span><br><span class="line">	<span class="comment">// 创建最大 4 个并发的沙箱池</span></span><br><span class="line">	pool, err := NewSandboxPool(<span class="number">4</span>, cfg)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		log.Fatalf(<span class="string">&quot;初始化沙箱池失败: %v&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">defer</span> pool.Close()</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 模拟 LLM 动态生成的 Python 代码</span></span><br><span class="line">	untrustedPythonCode := <span class="string">`</span></span><br><span class="line"><span class="string">import sys</span></span><br><span class="line"><span class="string">import time</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">print(&quot;Hello from gVisor Safe Sandbox!&quot;)</span></span><br><span class="line"><span class="string">print(&quot;Python 运行时版本:&quot;, sys.version)</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string"># 尝试访问挂载的文件</span></span><br><span class="line"><span class="string">try:</span></span><br><span class="line"><span class="string">    with open(&quot;/data/input.txt&quot;, &quot;r&quot;) as f:</span></span><br><span class="line"><span class="string">        print(&quot;读取到挂载文件内容:&quot;, f.read().strip())</span></span><br><span class="line"><span class="string">except Exception as e:</span></span><br><span class="line"><span class="string">    print(&quot;未挂载外部输入或读取失败:&quot;, e)</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string"># 模拟高 CPU 密集计算（在受限配额内执行）</span></span><br><span class="line"><span class="string">total = sum(i * i for i in range(100000))</span></span><br><span class="line"><span class="string">print(&quot;计算结果:&quot;, total)</span></span><br><span class="line"><span class="string">`</span></span><br><span class="line"></span><br><span class="line">	<span class="comment">// 准备可选的挂载文件</span></span><br><span class="line">	hostFiles := <span class="built_in">make</span>(<span class="keyword">map</span>[<span class="type">string</span>]<span class="type">string</span>)</span><br><span class="line"></span><br><span class="line">	ctx := context.Background()</span><br><span class="line">	result, err := pool.Run(ctx, untrustedPythonCode, hostFiles)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		log.Printf(<span class="string">&quot;沙箱执行异常: %v&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 打印结构化结果（直接反馈给大模型）</span></span><br><span class="line">	fmt.Println(<span class="string">&quot;\n================ 结构化结果回传 ================&quot;</span>)</span><br><span class="line">	fmt.Println(result.String())</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h3 id="5-3-依赖安装与执行"><a href="#5-3-依赖安装与执行" class="headerlink" title="5.3 依赖安装与执行"></a>5.3 依赖安装与执行</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 初始化 Go 模块并安装 Docker SDK 与 UUID 依赖</span></span><br><span class="line">go mod init gvisor-sandbox</span><br><span class="line">go get github.com/docker/docker@latest</span><br><span class="line">go get github.com/google/uuid</span><br><span class="line"></span><br><span class="line"><span class="comment"># 运行代码</span></span><br><span class="line">go run main.go</span><br></pre></td></tr></table></figure>
+
+<p>输出的结构化 JSON 示例：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;exit_code&quot;</span><span class="punctuation">:</span> <span class="number">0</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;stdout&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Hello from gVisor Safe Sandbox!\nPython 运行时版本: 3.12.2 ...\n计算结果: 333328333350000&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;stderr&quot;</span><span class="punctuation">:</span> <span class="string">&quot;&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;timed_out&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">false</span></span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;oom_killed&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">false</span></span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;duration_ms&quot;</span><span class="punctuation">:</span> <span class="number">782000000</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;container_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;8a7f1bc3d2e1&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="6-进阶工程细节与踩坑指南"><a href="#6-进阶工程细节与踩坑指南" class="headerlink" title="6. 进阶工程细节与踩坑指南"></a>6. 进阶工程细节与踩坑指南</h2><ol>
+<li><strong>产物文件安全回传</strong>：<ul>
+<li>若 Python 代码生成了图表（如 <code>matplotlib</code> 生成的 png 图）或数据清洗后的 CSV，建议将容器内输出指定在 <code>/workspace/out</code>。</li>
+<li>宿主机在创建容器前将 <code>/workspace/out</code> 挂载为一个独立的临时可写 <code>tmpfs</code> 或临时 Host 路径，容器退出后由 Go 程序将其复制保存并上传到对象存储（OSS&#x2F;S3），切忌直接给予全盘读写权限。</li>
+</ul>
+</li>
+<li><strong>输出流安全截断</strong>：<ul>
+<li>恶意脚本可能写一个 <code>while True: print(&quot;A&quot;)</code> 疯狂向标准输出刷日志，直接导致内存爆满或 LLM Token 超限。代码中的 <code>truncateOutput</code> 严格限制最大字节数（如 16KB），超长部分直接丢弃并打上截断标记。</li>
+</ul>
+</li>
+<li><strong>gVisor 的系统调用兼容性</strong>：<ul>
+<li>gVisor 用户态内核已经支持了绝大多数 Linux 常用系统调用，能够无缝运行常见的 Python 数据分析库（<code>numpy</code>、<code>pandas</code>、<code>scikit-learn</code> 等）。</li>
+<li>但如果 Python 扩展需要深入利用特定的底层硬件接口（如原生 GPU Direct 调用、复杂的 <code>io_uring</code> 等），可能会受到 Sentry 拦截限制。在将复杂库引入沙箱前，建议先做一次兼容性验证回归。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="7-总结"><a href="#7-总结" class="headerlink" title="7. 总结"></a>7. 总结</h2><p>在 AI 时代，让 Agent 拥有写代码和执行代码的能力正在大幅延展生产力边界。但架构设计的首要原则，永远是<strong>假设最坏情况必然发生</strong>：</p>
+<ul>
+<li><strong>单机进程 &#x2F; Subprocess</strong>：禁止在生产环境中直接运行不受信任的 AI 代码；</li>
+<li><strong>普通 Docker</strong>：受限于“共享宿主内核”，无法阻断内核级漏洞与逃逸攻击；</li>
+<li><strong>gVisor (runsc) &#x2F; Firecracker</strong>：通过在用户态重构独立虚拟内核或微虚拟机，构筑起真正的纵深防御体系。</li>
+</ul>
+<p>通过这套 Go + gVisor 实现，企业可以以极低的资源成本和工程复杂度，为自己的 AI 智能体构建起一道坚不可摧的安全护城河。</p>
+<hr>
+<h2 id="8-参考与延伸阅读"><a href="#8-参考与延伸阅读" class="headerlink" title="8. 参考与延伸阅读"></a>8. 参考与延伸阅读</h2><ol>
+<li><a class="link"   target="_blank" rel="noopener" href="https://gvisor.dev/docs/architecture_guide/" >gVisor 官方架构与设计文档<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://docs.docker.com/engine/api/sdk/" >Docker Engine API 与 Go SDK 官方规范<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://firecracker-microvm.github.io/" >Firecracker: Secure and Fast microVMs for Serverless Computing<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://x.com/i/grok/share/c2hhcmQtMg_9d29cc0d-6234-4b84-adaf-7652e089af97" >社区技术讨论：AI 生成代码沙箱隔离风险与架构实践<i class="fas fa-external-link-alt"></i></a></li>
+</ol>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Go/">Go</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/AI/">AI</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Agent/">Agent</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/gVisor/">gVisor</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Docker/">Docker</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E5%AE%89%E5%85%A8%E6%9E%B6%E6%9E%84/">安全架构</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2026/11/30/tesla-tree-longest-alternating-path/"
+                  title="特斯拉笔试：树上最长交替颜色路径"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">特斯拉笔试：树上最长交替颜色路径</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88-AI-%E5%8A%A8%E6%80%81%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E6%98%AF%E9%A2%97%E2%80%9C%E5%AE%9A%E6%97%B6%E7%82%B8%E5%BC%B9%E2%80%9D%EF%BC%9F"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么 AI 动态执行代码是颗“定时炸弹”？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Docker-%E5%AE%B9%E5%99%A8%E9%9A%94%E7%A6%BB%E7%9A%84%E6%9C%AC%E8%B4%A8%E4%B8%8E%E5%B1%80%E9%99%90%E6%80%A7"><span class="nav-number">2.</span> <span class="nav-text">2. Docker 容器隔离的本质与局限性</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-Docker-%E9%9A%94%E7%A6%BB%E7%9A%84%E5%BA%95%E5%B1%82%E6%9C%BA%E5%88%B6"><span class="nav-number">2.1.</span> <span class="nav-text">2.1 Docker 隔离的底层机制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%A0%B9%E6%9C%AC%E5%91%BD%E9%97%A8%EF%BC%9A%E5%85%B1%E4%BA%AB%E5%AE%BF%E4%B8%BB%E6%9C%BA-Linux-%E5%86%85%E6%A0%B8"><span class="nav-number">2.2.</span> <span class="nav-text">2.2 根本命门：共享宿主机 Linux 内核</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E9%9A%94%E7%A6%BB%E5%88%86%E7%BA%A7%E4%B8%8E%E4%B8%BB%E6%B5%81%E6%8A%80%E6%9C%AF%E9%80%89%E5%9E%8B"><span class="nav-number">3.</span> <span class="nav-text">3. 隔离分级与主流技术选型</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89%E6%8B%A9-gVisor%EF%BC%9F"><span class="nav-number">3.1.</span> <span class="nav-text">为什么选择 gVisor？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%B2%99%E7%AE%B1%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%AE%89%E5%85%A8%E6%8E%A7%E5%88%B6%E5%BA%95%E7%BA%BF"><span class="nav-number">4.</span> <span class="nav-text">4. 沙箱架构设计与安全控制底线</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%94%9F%E4%BA%A7%E7%BA%A7%E5%AE%9E%E6%88%98%EF%BC%9AGo-gVisor-%E6%B2%99%E7%AE%B1%E5%AE%8C%E6%95%B4%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.</span> <span class="nav-text">5. 生产级实战：Go + gVisor 沙箱完整实现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%8E%AF%E5%A2%83%E5%89%8D%E7%BD%AE%E5%87%86%E5%A4%87%EF%BC%88%E5%AE%89%E8%A3%85-runsc%EF%BC%89"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 环境前置准备（安装 runsc）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E6%A0%B8%E5%BF%83%E4%BB%A3%E7%A0%81%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 核心代码实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E4%BE%9D%E8%B5%96%E5%AE%89%E8%A3%85%E4%B8%8E%E6%89%A7%E8%A1%8C"><span class="nav-number">5.3.</span> <span class="nav-text">5.3 依赖安装与执行</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E8%BF%9B%E9%98%B6%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82%E4%B8%8E%E8%B8%A9%E5%9D%91%E6%8C%87%E5%8D%97"><span class="nav-number">6.</span> <span class="nav-text">6. 进阶工程细节与踩坑指南</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%80%BB%E7%BB%93"><span class="nav-number">7.</span> <span class="nav-text">7. 总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E4%B8%8E%E5%BB%B6%E4%BC%B8%E9%98%85%E8%AF%BB"><span class="nav-number">8.</span> <span class="nav-text">8. 参考与延伸阅读</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88-AI-%E5%8A%A8%E6%80%81%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E6%98%AF%E9%A2%97%E2%80%9C%E5%AE%9A%E6%97%B6%E7%82%B8%E5%BC%B9%E2%80%9D%EF%BC%9F"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么 AI 动态执行代码是颗“定时炸弹”？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Docker-%E5%AE%B9%E5%99%A8%E9%9A%94%E7%A6%BB%E7%9A%84%E6%9C%AC%E8%B4%A8%E4%B8%8E%E5%B1%80%E9%99%90%E6%80%A7"><span class="nav-number">2.</span> <span class="nav-text">2. Docker 容器隔离的本质与局限性</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-Docker-%E9%9A%94%E7%A6%BB%E7%9A%84%E5%BA%95%E5%B1%82%E6%9C%BA%E5%88%B6"><span class="nav-number">2.1.</span> <span class="nav-text">2.1 Docker 隔离的底层机制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%A0%B9%E6%9C%AC%E5%91%BD%E9%97%A8%EF%BC%9A%E5%85%B1%E4%BA%AB%E5%AE%BF%E4%B8%BB%E6%9C%BA-Linux-%E5%86%85%E6%A0%B8"><span class="nav-number">2.2.</span> <span class="nav-text">2.2 根本命门：共享宿主机 Linux 内核</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E9%9A%94%E7%A6%BB%E5%88%86%E7%BA%A7%E4%B8%8E%E4%B8%BB%E6%B5%81%E6%8A%80%E6%9C%AF%E9%80%89%E5%9E%8B"><span class="nav-number">3.</span> <span class="nav-text">3. 隔离分级与主流技术选型</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89%E6%8B%A9-gVisor%EF%BC%9F"><span class="nav-number">3.1.</span> <span class="nav-text">为什么选择 gVisor？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%B2%99%E7%AE%B1%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%AE%89%E5%85%A8%E6%8E%A7%E5%88%B6%E5%BA%95%E7%BA%BF"><span class="nav-number">4.</span> <span class="nav-text">4. 沙箱架构设计与安全控制底线</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%94%9F%E4%BA%A7%E7%BA%A7%E5%AE%9E%E6%88%98%EF%BC%9AGo-gVisor-%E6%B2%99%E7%AE%B1%E5%AE%8C%E6%95%B4%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.</span> <span class="nav-text">5. 生产级实战：Go + gVisor 沙箱完整实现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%8E%AF%E5%A2%83%E5%89%8D%E7%BD%AE%E5%87%86%E5%A4%87%EF%BC%88%E5%AE%89%E8%A3%85-runsc%EF%BC%89"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 环境前置准备（安装 runsc）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E6%A0%B8%E5%BF%83%E4%BB%A3%E7%A0%81%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 核心代码实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E4%BE%9D%E8%B5%96%E5%AE%89%E8%A3%85%E4%B8%8E%E6%89%A7%E8%A1%8C"><span class="nav-number">5.3.</span> <span class="nav-text">5.3 依赖安装与执行</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E8%BF%9B%E9%98%B6%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82%E4%B8%8E%E8%B8%A9%E5%9D%91%E6%8C%87%E5%8D%97"><span class="nav-number">6.</span> <span class="nav-text">6. 进阶工程细节与踩坑指南</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%80%BB%E7%BB%93"><span class="nav-number">7.</span> <span class="nav-text">7. 总结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E4%B8%8E%E5%BB%B6%E4%BC%B8%E9%98%85%E8%AF%BB"><span class="nav-number">8.</span> <span class="nav-text">8. 参考与延伸阅读</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
