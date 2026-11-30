@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      特斯拉笔试：树上最长交替颜色路径 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null],"js":[null,"/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            特斯拉笔试：树上最长交替颜色路径
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2026-11-30</span>
+      </span>
+
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/%E9%9D%A2%E8%AF%95%E9%A2%98/">面试题</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%9D%A2%E8%AF%95%E9%A2%98/">面试题</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Tesla/">Tesla</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%A0%91%E5%BD%A2DP/">树形DP</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%AE%97%E6%B3%95/">算法</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Python/">Python</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>3.6k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>14 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>在特斯拉（Tesla）的技术笔试中，树结构上的最长路径与动态规划问题是一类高频考查题目。本文深入剖析一道极具代表性的真题——<strong>树上最长交替颜色路径（Longest Alternating Color Path in Tree）</strong>。题目要求在无向树中寻找一条相邻顶点字符互不相同的简单路径，并求出该路径所包含的最多顶点数。</p>
+<p>本文将从题意建模、连通分量剪枝视角出发，推导出通用的树形动态规划（Tree DP）状态转移方程，并提供完整的 Go 和 Python 逐行注释解法，同时嵌入可视化交互动画，帮助大家吃透此类树上路径与直径问题的解题范式。</p>
+<span id="more"></span>
+
+<h2 id="1-题目描述与约束分析"><a href="#1-题目描述与约束分析" class="headerlink" title="1. 题目描述与约束分析"></a>1. 题目描述与约束分析</h2><h3 id="1-1-题目信息"><a href="#1-1-题目信息" class="headerlink" title="1.1 题目信息"></a>1.1 题目信息</h3><ul>
+<li><strong>来源企业</strong>：Tesla（特斯拉）</li>
+<li><strong>考察形式</strong>：线上笔试（OA &#x2F; Online Assessment）</li>
+<li><strong>核心算法</strong>：无向树遍历、后序 DFS、树形动态规划（Tree DP &#x2F; 树的直径变体）</li>
+</ul>
+<h3 id="1-2-题目输入与输出"><a href="#1-2-题目输入与输出" class="headerlink" title="1.2 题目输入与输出"></a>1.2 题目输入与输出</h3><p>给定两个主要输入：</p>
+<ol>
+<li><strong>字符数组&#x2F;字符串 <code>s</code></strong>：长度为 $n$，其中第 $i$ 个字符代表节点 $i$ 的颜色，且字符只包含 <code>&#39;A&#39;</code> 或 <code>&#39;B&#39;</code>。</li>
+<li><strong>父节点数组 <code>a</code></strong>：长度为 $n$，其中 <code>a[i]</code> 表示节点 $i$ 的父节点编号。若 <code>a[i] == -1</code>，则节点 $i$ 为树的根节点。</li>
+</ol>
+<p><strong>约束条件</strong>：</p>
+<ul>
+<li>树是<strong>无向树</strong>（无环连通图）。</li>
+<li>路径必须是<strong>简单路径</strong>（Simple Path）：路径上的顶点不能重复访问，不能回头走点。</li>
+<li><strong>相邻交替约束</strong>：路径上任意相邻的两个顶点，其字符不能相同（即必须形如 <code>A - B - A - B...</code> 或 <code>B - A - B - A...</code>）。</li>
+</ul>
+<p><strong>求解目标</strong>：</p>
+<ul>
+<li>满足上述条件的合法路径中，<strong>最多包含多少个顶点</strong>（注意：题目要求的是<strong>顶点数量（Vertex Count）</strong>，而非边的数量；单个节点自身的顶点数为 1）。</li>
+</ul>
+<hr>
+<h2 id="2-样例拆解与树形可视化"><a href="#2-样例拆解与树形可视化" class="headerlink" title="2. 样例拆解与树形可视化"></a>2. 样例拆解与树形可视化</h2><h3 id="2-1-官方样例数据"><a href="#2-1-官方样例数据" class="headerlink" title="2.1 官方样例数据"></a>2.1 官方样例数据</h3><ul>
+<li><code>s = &quot;ABBAB&quot;</code></li>
+<li><code>a = [-1, 0, 0, 0, 2]</code></li>
+</ul>
+<p>节点映射关系如下：</p>
+<ul>
+<li>节点 0：字符 <code>A</code>，父节点 <code>-1</code>（根）</li>
+<li>节点 1：字符 <code>B</code>，父节点 <code>0</code></li>
+<li>节点 2：字符 <code>B</code>，父节点 <code>0</code></li>
+<li>节点 3：字符 <code>A</code>，父节点 <code>0</code></li>
+<li>节点 4：字符 <code>B</code>，父节点 <code>2</code></li>
+</ul>
+<h3 id="2-2-树形结构与边有效性分析"><a href="#2-2-树形结构与边有效性分析" class="headerlink" title="2.2 树形结构与边有效性分析"></a>2.2 树形结构与边有效性分析</h3><p>根据父节点数组构建的树结构如下：</p>
+<div class="mermaid">
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#eef2f7','primaryTextColor':'#1f2933','primaryBorderColor':'#8795a1','lineColor':'#52606d','fontSize':'14px'}}}%%
+flowchart TD
+N0["0 (A)"]
+N1["1 (B)"]
+N2["2 (B)"]
+N3["3 (A)"]
+N4["4 (B)"]
+
+N0 ===|"合法: A - B"| N1
+N0 ===|"合法: A - B"| N2
+N0 -.->|"❌ 同色无效: A - A"| N3
+N2 -.->|"❌ 同色无效: B - B"| N4
+
+classDef valid fill:#d1fae5,stroke:#059669,stroke-width:2px;
+classDef invalid fill:#fee2e2,stroke:#dc2626,stroke-width:2px,stroke-dasharray: 5 5;
+classDef highlight fill:#fef3c7,stroke:#d97706,stroke-width:3px;
+
+class N0,N1,N2 highlight;
+class N3,N4 invalid;
+</div>
+
+<p>我们对每条边进行交替合法性检查：</p>
+<ol>
+<li><strong>边 (0, 1)</strong>：<code>s[0] = &#39;A&#39;</code>, <code>s[1] = &#39;B&#39;</code>，字符不同，<strong>允许通行</strong>。</li>
+<li><strong>边 (0, 2)</strong>：<code>s[0] = &#39;A&#39;</code>, <code>s[2] = &#39;B&#39;</code>，字符不同，<strong>允许通行</strong>。</li>
+<li><strong>边 (0, 3)</strong>：<code>s[0] = &#39;A&#39;</code>, <code>s[3] = &#39;A&#39;</code>，字符相同，<strong>同色冲突，禁止通行</strong>。</li>
+<li><strong>边 (2, 4)</strong>：<code>s[2] = &#39;B&#39;</code>, <code>s[4] = &#39;B&#39;</code>，字符相同，<strong>同色冲突，禁止通行</strong>。</li>
+</ol>
+<h3 id="2-3-路径枚举与答案核验"><a href="#2-3-路径枚举与答案核验" class="headerlink" title="2.3 路径枚举与答案核验"></a>2.3 路径枚举与答案核验</h3><ul>
+<li>尝试路径 <code>1(B) - 0(A) - 3(A)</code>：0 与 3 相邻且都是 A，<strong>非法</strong>。</li>
+<li>尝试路径 <code>4(B) - 2(B)</code>：2 与 4 相邻且都是 B，<strong>非法</strong>。</li>
+<li>单条边合法路径：<ul>
+<li><code>1(B) - 0(A)</code>：包含 2 个顶点。</li>
+<li><code>2(B) - 0(A)</code>：包含 2 个顶点。</li>
+</ul>
+</li>
+<li>在节点 0 处拼接两条合法分支：<ul>
+<li><code>1(B) - 0(A) - 2(B)</code>：字符序列为 <code>B -&gt; A -&gt; B</code>，相邻均不同，合法！</li>
+<li>路径包含顶点数：<code>&#123;1, 0, 2&#125;</code> 共 <strong>3</strong> 个顶点。</li>
+</ul>
+</li>
+</ul>
+<p>因此，最长合法交替路径长度为 <strong>3</strong>。</p>
+<hr>
+<h2 id="3-算法核心思路：从剪枝到树形动态规划（Tree-DP）"><a href="#3-算法核心思路：从剪枝到树形动态规划（Tree-DP）" class="headerlink" title="3. 算法核心思路：从剪枝到树形动态规划（Tree DP）"></a>3. 算法核心思路：从剪枝到树形动态规划（Tree DP）</h2><h3 id="3-1-核心观察：森林中的树直径"><a href="#3-1-核心观察：森林中的树直径" class="headerlink" title="3.1 核心观察：森林中的树直径"></a>3.1 核心观察：森林中的树直径</h3><p>如果把整棵树中所有连接<strong>相同字符</strong>节点的边直接切断，原来的大树会被分割为若干个互不连通的<strong>子树（森林）</strong>。</p>
+<p>在每一个独立的连通块内：</p>
+<ul>
+<li>任意两个相邻节点的字符都不同；</li>
+<li>连通块内的<strong>任意简单路径</strong>都必然满足交替颜色要求！</li>
+</ul>
+<p>因此，原问题等价于：<strong>在所有合法的交替连通分量中，求每棵树的直径（最长简单路径包含的节点数），并取所有连通块直径的全局最大值</strong>。</p>
+<h3 id="3-2-树形-DP-状态定义与自底向上转移"><a href="#3-2-树形-DP-状态定义与自底向上转移" class="headerlink" title="3.2 树形 DP 状态定义与自底向上转移"></a>3.2 树形 DP 状态定义与自底向上转移</h3><p>我们无需显式拆图或删边，只需从树根出发做一次**后序深度优先搜索（Post-order DFS）**即可：</p>
+<ol>
+<li><p><strong>状态定义</strong>：<br>设 <code>dfs(u)</code> 返回以节点 $u$ 为起点、<strong>向其子树向下延伸</strong>的最长合法交替单链的顶点数。</p>
+<ul>
+<li>基础值：$u$ 自身单点即构成一条长度为 1 的链，初始 <code>max_down = 1</code>。</li>
+</ul>
+</li>
+<li><p><strong>遍历子节点与交替校验</strong>：<br>遍历 $u$ 的每一个子节点 $v$：</p>
+<ul>
+<li>递归调用 <code>len_v = dfs(v)</code>，获取以 $v$ 为起点的最长向下链长。</li>
+<li><strong>检查字符是否交替</strong>：<ul>
+<li>若 $s[u] \neq s[v]$：边 $(u, v)$ 有效，该链可以和 $u$ 拼接，向下延伸长度为 <code>1 + len_v</code>。</li>
+<li>若 $s[u] &#x3D;&#x3D; s[v]$：边 $(u, v)$ 无效，不能经由此边向上延展。但注意：<strong>子节点 $v$ 的内部依然可能包含长路径</strong>，因此必须递归执行 <code>dfs(v)</code>，只是在计算 $u$ 的链长时忽略该分支。</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p><strong>维护前两大分支（拐角合并）</strong>：<br>在树中，任意一条简单路径必然在其<strong>最高节点</strong>（即路径上两端点的最近公共祖先 LCA，记为 $u$）发生拐弯或在此终止。<br>对于节点 $u$：</p>
+<ul>
+<li>从所有满足 $s[u] \neq s[v]$ 的子节点中，维护向下的<strong>最长链 <code>first_max</code></strong> 与<strong>次长链 <code>second_max</code></strong>。</li>
+<li>以 $u$ 为最高转折点的最长交替路径包含的顶点数为：<br>$$\text{path_len} &#x3D; 1 + \text{first_max} + \text{second_max}$$</li>
+<li>全局答案 <code>ans</code> 在遍历过程中实时更新：<br>$$\text{ans} &#x3D; \max(\text{ans}, 1 + \text{first_max} + \text{second_max})$$</li>
+</ul>
+</li>
+<li><p><strong>函数返回值</strong>：<br><code>dfs(u)</code> 向上层父节点返回单侧最长链：<br>$$\text{return } 1 + \text{first_max}$$</p>
+</li>
+</ol>
+<hr>
+<h2 id="4-交互式动画演示"><a href="#4-交互式动画演示" class="headerlink" title="4. 交互式动画演示"></a>4. 交互式动画演示</h2><p>为了更直观地理解树的构建、递归调用栈回溯、无效同色边剪枝以及最高点合并双分支的过程，推荐使用下方交互式可视化演示工具：</p>
+<blockquote>
+<p>🎯 <strong>在线体验地址</strong>：<a class="link"   target="_blank" rel="noopener" href="https://4mmhnj7s4xnhr.doubao.link/app/app_17k1yjc1n4p" >树上最长交替颜色路径 - 可视化交互演示<i class="fas fa-external-link-alt"></i></a></p>
+</blockquote>
+<div style="position: relative; width: 100%; padding-bottom: 60%; margin: 1.5rem 0; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0;">
+  <iframe src="https://4mmhnj7s4xnhr.doubao.link/app/app_17k1yjc1n4p" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;" allowfullscreen loading="lazy"></iframe>
+</div>
+
+<p><strong>动画观察重点</strong>：</p>
+<ol>
+<li><strong>剪枝标识</strong>：注意观察边 <code>(0, 3)</code> 与 <code>(2, 4)</code> 变红断开的瞬间，表示相邻同色字符被阻断。</li>
+<li><strong>后序回溯</strong>：节点 4 回溯给节点 2 时长度为 1，但因同色未被 2 采纳；节点 1 和节点 2 回溯给根节点 0 时均为 1，且与 0 字符不同。</li>
+<li><strong>拐点拼接</strong>：在根节点 0 处，左边子链长 1，右边子链长 1，根节点自身占 1，三者拼接出 <code>1 + 1 + 1 = 3</code> 的最长路径。</li>
+</ol>
+<hr>
+<h2 id="5-完整代码实现与逐步骤说明"><a href="#5-完整代码实现与逐步骤说明" class="headerlink" title="5. 完整代码实现与逐步骤说明"></a>5. 完整代码实现与逐步骤说明</h2><h3 id="5-1-Go-语言实现"><a href="#5-1-Go-语言实现" class="headerlink" title="5.1 Go 语言实现"></a>5.1 Go 语言实现</h3><p>在 Go 语言中，我们使用切片切片 <code>[][]int</code> 构建邻接表。利用闭包后序遍历树结构，避免多余内存分配。</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">package</span> main</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> (</span><br><span class="line">	<span class="string">&quot;fmt&quot;</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="comment">// LongestAlternatingPath 计算树上相邻字符不同的最长简单路径顶点数</span></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">LongestAlternatingPath</span><span class="params">(s <span class="type">string</span>, a []<span class="type">int</span>)</span></span> <span class="type">int</span> &#123;</span><br><span class="line">	n := <span class="built_in">len</span>(s)</span><br><span class="line">	<span class="comment">// 边界条件：空节点或单节点</span></span><br><span class="line">	<span class="keyword">if</span> n &lt;= <span class="number">1</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> n</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 步骤 1：定位根节点并构建子节点邻接表</span></span><br><span class="line">	root := <span class="number">-1</span></span><br><span class="line">	children := <span class="built_in">make</span>([][]<span class="type">int</span>, n)</span><br><span class="line">	<span class="keyword">for</span> i, parent := <span class="keyword">range</span> a &#123;</span><br><span class="line">		<span class="keyword">if</span> parent == <span class="number">-1</span> &#123;</span><br><span class="line">			root = i <span class="comment">// a[i] == -1 表示根节点</span></span><br><span class="line">		&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">			children[parent] = <span class="built_in">append</span>(children[parent], i)</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 全局最优解（顶点数），至少为 1（任选单个顶点）</span></span><br><span class="line">	ans := <span class="number">1</span></span><br><span class="line"></span><br><span class="line">	<span class="comment">// 步骤 2：定义树形 DP 递归函数</span></span><br><span class="line">	<span class="comment">// dfs 返回以节点 u 为起点，在其子树中向下延伸的最长交替路径顶点数</span></span><br><span class="line">	<span class="keyword">var</span> dfs <span class="function"><span class="keyword">func</span><span class="params">(u <span class="type">int</span>)</span></span> <span class="type">int</span></span><br><span class="line">	dfs = <span class="function"><span class="keyword">func</span><span class="params">(u <span class="type">int</span>)</span></span> <span class="type">int</span> &#123;</span><br><span class="line">		firstMax := <span class="number">0</span>  <span class="comment">// 合法子节点向下的最长链长</span></span><br><span class="line">		secondMax := <span class="number">0</span> <span class="comment">// 合法子节点向下的次长链长</span></span><br><span class="line"></span><br><span class="line">		<span class="comment">// 遍历所有孩子节点</span></span><br><span class="line">		<span class="keyword">for</span> _, v := <span class="keyword">range</span> children[u] &#123;</span><br><span class="line">			lenV := dfs(v)</span><br><span class="line"></span><br><span class="line">			<span class="comment">// 步骤 3：交替合法性检查（相邻字符不能相同）</span></span><br><span class="line">			<span class="keyword">if</span> s[u] != s[v] &#123;</span><br><span class="line">				<span class="comment">// 维护前两大链长</span></span><br><span class="line">				<span class="keyword">if</span> lenV &gt; firstMax &#123;</span><br><span class="line">					secondMax = firstMax</span><br><span class="line">					firstMax = lenV</span><br><span class="line">				&#125; <span class="keyword">else</span> <span class="keyword">if</span> lenV &gt; secondMax &#123;</span><br><span class="line">					secondMax = lenV</span><br><span class="line">				&#125;</span><br><span class="line">			&#125;</span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line">		<span class="comment">// 步骤 4：以 u 为转折点（最高祖先），计算经过 u 的最长交替路径顶点数</span></span><br><span class="line">		<span class="comment">// 路径形态为：子分支 1 -&gt; u -&gt; 子分支 2</span></span><br><span class="line">		currentPath := <span class="number">1</span> + firstMax + secondMax</span><br><span class="line">		<span class="keyword">if</span> currentPath &gt; ans &#123;</span><br><span class="line">			ans = currentPath</span><br><span class="line">		&#125;</span><br><span class="line"></span><br><span class="line">		<span class="comment">// 步骤 5：向父节点返回单侧最长链（包含 u 自身）</span></span><br><span class="line">		<span class="keyword">return</span> <span class="number">1</span> + firstMax</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 从根节点启动 DFS</span></span><br><span class="line">	dfs(root)</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> ans</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">main</span><span class="params">()</span></span> &#123;</span><br><span class="line">	<span class="comment">// 样例测试</span></span><br><span class="line">	s := <span class="string">&quot;ABBAB&quot;</span></span><br><span class="line">	a := []<span class="type">int</span>&#123;<span class="number">-1</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">2</span>&#125;</span><br><span class="line">	result := LongestAlternatingPath(s, a)</span><br><span class="line">	fmt.Printf(<span class="string">&quot;样例测试输出: %d (预期: 3)\n&quot;</span>, result)</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 补充边界测试 1：单节点</span></span><br><span class="line">	fmt.Printf(<span class="string">&quot;边界测试 1: %d (预期: 1)\n&quot;</span>, LongestAlternatingPath(<span class="string">&quot;A&quot;</span>, []<span class="type">int</span>&#123;<span class="number">-1</span>&#125;))</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 补充边界测试 2：全部相同字符（无法跨边走）</span></span><br><span class="line">	fmt.Printf(<span class="string">&quot;边界测试 2: %d (预期: 1)\n&quot;</span>, LongestAlternatingPath(<span class="string">&quot;AAAA&quot;</span>, []<span class="type">int</span>&#123;<span class="number">-1</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>&#125;))</span><br><span class="line"></span><br><span class="line">	<span class="comment">// 补充测试 3：交替链状树</span></span><br><span class="line">	fmt.Printf(<span class="string">&quot;边界测试 3: %d (预期: 4)\n&quot;</span>, LongestAlternatingPath(<span class="string">&quot;ABAB&quot;</span>, []<span class="type">int</span>&#123;<span class="number">-1</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>&#125;))</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h4 id="Go-实现关键细节说明："><a href="#Go-实现关键细节说明：" class="headerlink" title="Go 实现关键细节说明："></a>Go 实现关键细节说明：</h4><ol>
+<li><strong>动态寻根</strong>：不假定根节点一定为 0，而是遍历 <code>a</code> 数组通过 <code>parent == -1</code> 准确定位 <code>root</code>。</li>
+<li><strong>维护前两大变量</strong>：仅需两个整型变量 <code>firstMax</code> 和 <code>secondMax</code> 实时打擂台，空间复杂度 $O(1)$，优于排序子节点耗费的开销。</li>
+<li><strong>递归顺序</strong>：即便 $s[u] &#x3D;&#x3D; s[v]$，递归 <code>dfs(v)</code> 也必须先执行，以确保子树内的可能最优解被计算。</li>
+</ol>
+<hr>
+<h3 id="5-2-Python-3-实现"><a href="#5-2-Python-3-实现" class="headerlink" title="5.2 Python 3 实现"></a>5.2 Python 3 实现</h3><p>Python 代码简洁直观，借助闭包与 <code>nonlocal</code> 维护全局结果。针对深度较大的极端退化树，可显式设置系统递归深度。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> sys</span><br><span class="line"><span class="keyword">from</span> typing <span class="keyword">import</span> <span class="type">List</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 提高递归深度上限，防止极限数据退化为单链时爆栈</span></span><br><span class="line">sys.setrecursionlimit(<span class="number">200000</span>)</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">longest_alternating_path</span>(<span class="params">s: <span class="built_in">str</span>, a: <span class="type">List</span>[<span class="built_in">int</span>]</span>) -&gt; <span class="built_in">int</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;</span></span><br><span class="line"><span class="string">    计算树上相邻字符不同的最长简单路径顶点数。</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">    :param s: 节点字符构成的字符串，字符仅为 &#x27;A&#x27; 或 &#x27;B&#x27;</span></span><br><span class="line"><span class="string">    :param a: a[i] 为节点 i 的父节点，-1 代表根节点</span></span><br><span class="line"><span class="string">    :return: 最多包含的顶点数量</span></span><br><span class="line"><span class="string">    &quot;&quot;&quot;</span></span><br><span class="line">    n = <span class="built_in">len</span>(s)</span><br><span class="line">    <span class="keyword">if</span> n &lt;= <span class="number">1</span>:</span><br><span class="line">        <span class="keyword">return</span> n</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 步骤 1：构建子节点列表与查找根节点</span></span><br><span class="line">    root = -<span class="number">1</span></span><br><span class="line">    children = [[] <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(n)]</span><br><span class="line">    <span class="keyword">for</span> i, parent <span class="keyword">in</span> <span class="built_in">enumerate</span>(a):</span><br><span class="line">        <span class="keyword">if</span> parent == -<span class="number">1</span>:</span><br><span class="line">            root = i</span><br><span class="line">        <span class="keyword">else</span>:</span><br><span class="line">            children[parent].append(i)</span><br><span class="line"></span><br><span class="line">    ans = <span class="number">1</span></span><br><span class="line"></span><br><span class="line">    <span class="comment"># 步骤 2：后序树形 DP 递归</span></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">dfs</span>(<span class="params">u: <span class="built_in">int</span></span>) -&gt; <span class="built_in">int</span>:</span><br><span class="line">        <span class="keyword">nonlocal</span> ans</span><br><span class="line">        first_max, second_max = <span class="number">0</span>, <span class="number">0</span></span><br><span class="line"></span><br><span class="line">        <span class="keyword">for</span> v <span class="keyword">in</span> children[u]:</span><br><span class="line">            len_v = dfs(v)</span><br><span class="line"></span><br><span class="line">            <span class="comment"># 步骤 3：判断相邻两节点字符是否交替</span></span><br><span class="line">            <span class="keyword">if</span> s[u] != s[v]:</span><br><span class="line">                <span class="keyword">if</span> len_v &gt; first_max:</span><br><span class="line">                    second_max = first_max</span><br><span class="line">                    first_max = len_v</span><br><span class="line">                <span class="keyword">elif</span> len_v &gt; second_max:</span><br><span class="line">                    second_max = len_v</span><br><span class="line"></span><br><span class="line">        <span class="comment"># 步骤 4：以 u 为转折点的最长路径长度（节点数）</span></span><br><span class="line">        ans = <span class="built_in">max</span>(ans, <span class="number">1</span> + first_max + second_max)</span><br><span class="line"></span><br><span class="line">        <span class="comment"># 步骤 5：返回以 u 为起点向下延伸的单侧最长链</span></span><br><span class="line">        <span class="keyword">return</span> <span class="number">1</span> + first_max</span><br><span class="line"></span><br><span class="line">    dfs(root)</span><br><span class="line">    <span class="keyword">return</span> ans</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&quot;__main__&quot;</span>:</span><br><span class="line">    <span class="comment"># 样例验证</span></span><br><span class="line">    s = <span class="string">&quot;ABBAB&quot;</span></span><br><span class="line">    a = [-<span class="number">1</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">2</span>]</span><br><span class="line">    res = longest_alternating_path(s, a)</span><br><span class="line">    <span class="built_in">print</span>(<span class="string">f&quot;样例测试输出: <span class="subst">&#123;res&#125;</span> (预期: 3)&quot;</span>)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 边界 1：单节点</span></span><br><span class="line">    <span class="built_in">print</span>(<span class="string">f&quot;边界测试 1: <span class="subst">&#123;longest_alternating_path(<span class="string">&#x27;A&#x27;</span>, [-<span class="number">1</span>])&#125;</span> (预期: 1)&quot;</span>)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 边界 2：全同色</span></span><br><span class="line">    <span class="built_in">print</span>(<span class="string">f&quot;边界测试 2: <span class="subst">&#123;longest_alternating_path(<span class="string">&#x27;AAAA&#x27;</span>, [-<span class="number">1</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>])&#125;</span> (预期: 1)&quot;</span>)</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 边界 3：完全交替链</span></span><br><span class="line">    <span class="built_in">print</span>(<span class="string">f&quot;边界测试 3: <span class="subst">&#123;longest_alternating_path(<span class="string">&#x27;ABAB&#x27;</span>, [-<span class="number">1</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>])&#125;</span> (预期: 4)&quot;</span>)</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="6-复杂度分析与常见边界坑点"><a href="#6-复杂度分析与常见边界坑点" class="headerlink" title="6. 复杂度分析与常见边界坑点"></a>6. 复杂度分析与常见边界坑点</h2><h3 id="6-1-复杂度分析"><a href="#6-1-复杂度分析" class="headerlink" title="6.1 复杂度分析"></a>6.1 复杂度分析</h3><ul>
+<li><strong>时间复杂度</strong>：$\mathcal{O}(n)$<ul>
+<li>构建邻接表遍历一次数组 $a$，耗时 $\mathcal{O}(n)$；</li>
+<li>DFS 遍历中，树上的每个节点被访问一次，每条树边被检查一次；</li>
+<li>在每个节点上仅遍历其子节点并维护两个最大值，无额外嵌套循环；</li>
+<li>总体运行时间为严格的线性 $\mathcal{O}(n)$。</li>
+</ul>
+</li>
+<li><strong>空间复杂度</strong>：$\mathcal{O}(n)$<ul>
+<li>邻接表存储树结构需要 $\mathcal{O}(n)$ 空间；</li>
+<li>递归调用栈在树完全平衡时为 $\mathcal{O}(\log n)$，在最坏情况（退化成一条单链）下为 $\mathcal{O}(n)$；</li>
+<li>总体空间复杂度为 $\mathcal{O}(n)$。</li>
+</ul>
+</li>
+</ul>
+<h3 id="6-2-常见面试失分陷阱"><a href="#6-2-常见面试失分陷阱" class="headerlink" title="6.2 常见面试失分陷阱"></a>6.2 常见面试失分陷阱</h3><ol>
+<li><strong>混淆“顶点数”与“边数”</strong>：<ul>
+<li>题目特别标明要求的是<strong>顶点数</strong>。若按传统边长计算，单点长度为 0，而顶点数应为 1。拐点合并公式为 <code>1 + first_max + second_max</code> 而非 <code>first_max + second_max</code>。</li>
+</ul>
+</li>
+<li><strong>贪心忽略“拐角路径”</strong>：<ul>
+<li>最长路径不一定是从根直通叶子的单链，绝大多数情况下是由某个 LCA 节点连接两个不同子分支拼接而成的“倒 V 型”路径。</li>
+</ul>
+</li>
+<li><strong>同色分支提前截断导致漏解</strong>：<ul>
+<li>错误写法：在循环子节点前判断 <code>if s[u] == s[v]: continue</code>。</li>
+<li>危害：如果子节点 $v$ 与 $u$ 同色，边 $(u, v)$ 确实断开，但 $v$ 的<strong>子树内部</strong>完全可能存在极长的交替路径！因此必须先递归遍历子树，仅在向 $u$ 汇报与合并时忽略此边。</li>
+</ul>
+</li>
+<li><strong>假设根节点为 0</strong>：<ul>
+<li>输入数组 <code>a</code> 中 <code>-1</code> 的位置不一定固定在下标 0，算法必须动态扫描确定 <code>root</code>。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="7-拓展对比：LeetCode-相似题目"><a href="#7-拓展对比：LeetCode-相似题目" class="headerlink" title="7. 拓展对比：LeetCode 相似题目"></a>7. 拓展对比：LeetCode 相似题目</h2><p>本题是经典算法题目的组合演化版，刷透以下题目可举一反三：</p>
+<table>
+<thead>
+<tr>
+<th align="left">题目编号</th>
+<th align="left">题目名称</th>
+<th align="left">核心相通点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>LeetCode 2246</strong></td>
+<td align="left"><a class="link"   target="_blank" rel="noopener" href="https://leetcode.cn/problems/longest-path-with-different-adjacent-characters/" >相邻字符不同的最长路径<i class="fas fa-external-link-alt"></i></a></td>
+<td align="left"><strong>本题原题版</strong>（字符集从 A&#x2F;B 扩展至 26 个小写字母，其余要求完全一致）</td>
+</tr>
+<tr>
+<td align="left"><strong>LeetCode 543</strong></td>
+<td align="left"><a class="link"   target="_blank" rel="noopener" href="https://leetcode.cn/problems/diameter-of-binary-tree/" >二叉树的直径<i class="fas fa-external-link-alt"></i></a></td>
+<td align="left">树形 DP 计算直径的标准模板（左右子树深度求和）</td>
+</tr>
+<tr>
+<td align="left"><strong>LeetCode 124</strong></td>
+<td align="left"><a class="link"   target="_blank" rel="noopener" href="https://leetcode.cn/problems/binary-tree-maximum-path-sum/" >二叉树中的最大路径和<i class="fas fa-external-link-alt"></i></a></td>
+<td align="left">维护单侧最大贡献值与全局拐弯更新的最优解模式</td>
+</tr>
+<tr>
+<td align="left"><strong>LeetCode 687</strong></td>
+<td align="left"><a class="link"   target="_blank" rel="noopener" href="https://leetcode.cn/problems/longest-univalue-path/" >最长同值路径<i class="fas fa-external-link-alt"></i></a></td>
+<td align="left">具有边染色约束的树形路径求值问题</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="8-参考文档"><a href="#8-参考文档" class="headerlink" title="8. 参考文档"></a>8. 参考文档</h2><ol>
+<li><a class="link"   target="_blank" rel="noopener" href="https://leetcode.com/problems/longest-path-with-different-adjacent-characters/" >LeetCode 2246. Longest Path With Different Adjacent Characters<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://oi-wiki.org/dp/tree/" >树形动态规划与树的直径算法 - OI Wiki<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://4mmhnj7s4xnhr.doubao.link/app/app_17k1yjc1n4p" >交互式算法可视化演示 - 豆包Link<i class="fas fa-external-link-alt"></i></a></li>
+</ol>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Go/">Go</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E9%9D%A2%E8%AF%95%E9%A2%98/">面试题</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Tesla/">Tesla</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E6%A0%91%E5%BD%A2DP/">树形DP</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%AE%97%E6%B3%95/">算法</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Python/">Python</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2023/01/03/go-slice-and-array/"
+                  title="Go 的 Slice 与数组"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">Go 的 Slice 与数组</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%A2%98%E7%9B%AE%E6%8F%8F%E8%BF%B0%E4%B8%8E%E7%BA%A6%E6%9D%9F%E5%88%86%E6%9E%90"><span class="nav-number">1.</span> <span class="nav-text">1. 题目描述与约束分析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E9%A2%98%E7%9B%AE%E4%BF%A1%E6%81%AF"><span class="nav-number">1.1.</span> <span class="nav-text">1.1 题目信息</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E9%A2%98%E7%9B%AE%E8%BE%93%E5%85%A5%E4%B8%8E%E8%BE%93%E5%87%BA"><span class="nav-number">1.2.</span> <span class="nav-text">1.2 题目输入与输出</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E6%A0%B7%E4%BE%8B%E6%8B%86%E8%A7%A3%E4%B8%8E%E6%A0%91%E5%BD%A2%E5%8F%AF%E8%A7%86%E5%8C%96"><span class="nav-number">2.</span> <span class="nav-text">2. 样例拆解与树形可视化</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%AE%98%E6%96%B9%E6%A0%B7%E4%BE%8B%E6%95%B0%E6%8D%AE"><span class="nav-number">2.1.</span> <span class="nav-text">2.1 官方样例数据</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%A0%91%E5%BD%A2%E7%BB%93%E6%9E%84%E4%B8%8E%E8%BE%B9%E6%9C%89%E6%95%88%E6%80%A7%E5%88%86%E6%9E%90"><span class="nav-number">2.2.</span> <span class="nav-text">2.2 树形结构与边有效性分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E8%B7%AF%E5%BE%84%E6%9E%9A%E4%B8%BE%E4%B8%8E%E7%AD%94%E6%A1%88%E6%A0%B8%E9%AA%8C"><span class="nav-number">2.3.</span> <span class="nav-text">2.3 路径枚举与答案核验</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E7%AE%97%E6%B3%95%E6%A0%B8%E5%BF%83%E6%80%9D%E8%B7%AF%EF%BC%9A%E4%BB%8E%E5%89%AA%E6%9E%9D%E5%88%B0%E6%A0%91%E5%BD%A2%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92%EF%BC%88Tree-DP%EF%BC%89"><span class="nav-number">3.</span> <span class="nav-text">3. 算法核心思路：从剪枝到树形动态规划（Tree DP）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E6%A0%B8%E5%BF%83%E8%A7%82%E5%AF%9F%EF%BC%9A%E6%A3%AE%E6%9E%97%E4%B8%AD%E7%9A%84%E6%A0%91%E7%9B%B4%E5%BE%84"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 核心观察：森林中的树直径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E6%A0%91%E5%BD%A2-DP-%E7%8A%B6%E6%80%81%E5%AE%9A%E4%B9%89%E4%B8%8E%E8%87%AA%E5%BA%95%E5%90%91%E4%B8%8A%E8%BD%AC%E7%A7%BB"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 树形 DP 状态定义与自底向上转移</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E4%BA%A4%E4%BA%92%E5%BC%8F%E5%8A%A8%E7%94%BB%E6%BC%94%E7%A4%BA"><span class="nav-number">4.</span> <span class="nav-text">4. 交互式动画演示</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E5%AE%8C%E6%95%B4%E4%BB%A3%E7%A0%81%E5%AE%9E%E7%8E%B0%E4%B8%8E%E9%80%90%E6%AD%A5%E9%AA%A4%E8%AF%B4%E6%98%8E"><span class="nav-number">5.</span> <span class="nav-text">5. 完整代码实现与逐步骤说明</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-Go-%E8%AF%AD%E8%A8%80%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 Go 语言实现</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#Go-%E5%AE%9E%E7%8E%B0%E5%85%B3%E9%94%AE%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E%EF%BC%9A"><span class="nav-number">5.1.1.</span> <span class="nav-text">Go 实现关键细节说明：</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-Python-3-%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 Python 3 实现</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%A4%8D%E6%9D%82%E5%BA%A6%E5%88%86%E6%9E%90%E4%B8%8E%E5%B8%B8%E8%A7%81%E8%BE%B9%E7%95%8C%E5%9D%91%E7%82%B9"><span class="nav-number">6.</span> <span class="nav-text">6. 复杂度分析与常见边界坑点</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%A4%8D%E6%9D%82%E5%BA%A6%E5%88%86%E6%9E%90"><span class="nav-number">6.1.</span> <span class="nav-text">6.1 复杂度分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E5%B8%B8%E8%A7%81%E9%9D%A2%E8%AF%95%E5%A4%B1%E5%88%86%E9%99%B7%E9%98%B1"><span class="nav-number">6.2.</span> <span class="nav-text">6.2 常见面试失分陷阱</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8B%93%E5%B1%95%E5%AF%B9%E6%AF%94%EF%BC%9ALeetCode-%E7%9B%B8%E4%BC%BC%E9%A2%98%E7%9B%AE"><span class="nav-number">7.</span> <span class="nav-text">7. 拓展对比：LeetCode 相似题目</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%A2%98%E7%9B%AE%E6%8F%8F%E8%BF%B0%E4%B8%8E%E7%BA%A6%E6%9D%9F%E5%88%86%E6%9E%90"><span class="nav-number">1.</span> <span class="nav-text">1. 题目描述与约束分析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E9%A2%98%E7%9B%AE%E4%BF%A1%E6%81%AF"><span class="nav-number">1.1.</span> <span class="nav-text">1.1 题目信息</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E9%A2%98%E7%9B%AE%E8%BE%93%E5%85%A5%E4%B8%8E%E8%BE%93%E5%87%BA"><span class="nav-number">1.2.</span> <span class="nav-text">1.2 题目输入与输出</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E6%A0%B7%E4%BE%8B%E6%8B%86%E8%A7%A3%E4%B8%8E%E6%A0%91%E5%BD%A2%E5%8F%AF%E8%A7%86%E5%8C%96"><span class="nav-number">2.</span> <span class="nav-text">2. 样例拆解与树形可视化</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%AE%98%E6%96%B9%E6%A0%B7%E4%BE%8B%E6%95%B0%E6%8D%AE"><span class="nav-number">2.1.</span> <span class="nav-text">2.1 官方样例数据</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%A0%91%E5%BD%A2%E7%BB%93%E6%9E%84%E4%B8%8E%E8%BE%B9%E6%9C%89%E6%95%88%E6%80%A7%E5%88%86%E6%9E%90"><span class="nav-number">2.2.</span> <span class="nav-text">2.2 树形结构与边有效性分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E8%B7%AF%E5%BE%84%E6%9E%9A%E4%B8%BE%E4%B8%8E%E7%AD%94%E6%A1%88%E6%A0%B8%E9%AA%8C"><span class="nav-number">2.3.</span> <span class="nav-text">2.3 路径枚举与答案核验</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E7%AE%97%E6%B3%95%E6%A0%B8%E5%BF%83%E6%80%9D%E8%B7%AF%EF%BC%9A%E4%BB%8E%E5%89%AA%E6%9E%9D%E5%88%B0%E6%A0%91%E5%BD%A2%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92%EF%BC%88Tree-DP%EF%BC%89"><span class="nav-number">3.</span> <span class="nav-text">3. 算法核心思路：从剪枝到树形动态规划（Tree DP）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E6%A0%B8%E5%BF%83%E8%A7%82%E5%AF%9F%EF%BC%9A%E6%A3%AE%E6%9E%97%E4%B8%AD%E7%9A%84%E6%A0%91%E7%9B%B4%E5%BE%84"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 核心观察：森林中的树直径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E6%A0%91%E5%BD%A2-DP-%E7%8A%B6%E6%80%81%E5%AE%9A%E4%B9%89%E4%B8%8E%E8%87%AA%E5%BA%95%E5%90%91%E4%B8%8A%E8%BD%AC%E7%A7%BB"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 树形 DP 状态定义与自底向上转移</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E4%BA%A4%E4%BA%92%E5%BC%8F%E5%8A%A8%E7%94%BB%E6%BC%94%E7%A4%BA"><span class="nav-number">4.</span> <span class="nav-text">4. 交互式动画演示</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E5%AE%8C%E6%95%B4%E4%BB%A3%E7%A0%81%E5%AE%9E%E7%8E%B0%E4%B8%8E%E9%80%90%E6%AD%A5%E9%AA%A4%E8%AF%B4%E6%98%8E"><span class="nav-number">5.</span> <span class="nav-text">5. 完整代码实现与逐步骤说明</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-Go-%E8%AF%AD%E8%A8%80%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 Go 语言实现</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#Go-%E5%AE%9E%E7%8E%B0%E5%85%B3%E9%94%AE%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E%EF%BC%9A"><span class="nav-number">5.1.1.</span> <span class="nav-text">Go 实现关键细节说明：</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-Python-3-%E5%AE%9E%E7%8E%B0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 Python 3 实现</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%A4%8D%E6%9D%82%E5%BA%A6%E5%88%86%E6%9E%90%E4%B8%8E%E5%B8%B8%E8%A7%81%E8%BE%B9%E7%95%8C%E5%9D%91%E7%82%B9"><span class="nav-number">6.</span> <span class="nav-text">6. 复杂度分析与常见边界坑点</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%A4%8D%E6%9D%82%E5%BA%A6%E5%88%86%E6%9E%90"><span class="nav-number">6.1.</span> <span class="nav-text">6.1 复杂度分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E5%B8%B8%E8%A7%81%E9%9D%A2%E8%AF%95%E5%A4%B1%E5%88%86%E9%99%B7%E9%98%B1"><span class="nav-number">6.2.</span> <span class="nav-text">6.2 常见面试失分陷阱</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8B%93%E5%B1%95%E5%AF%B9%E6%AF%94%EF%BC%9ALeetCode-%E7%9B%B8%E4%BC%BC%E9%A2%98%E7%9B%AE"><span class="nav-number">7.</span> <span class="nav-text">7. 拓展对比：LeetCode 相似题目</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+  
+<script src="//cdn.jsdelivr.net/npm/mermaid@10.5.0/dist/mermaid.min.js"></script>
+
+
+
+
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
