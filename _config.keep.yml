@@ -76,4 +76,8 @@ rss:
   enable: false
 
 inject:
-  enable: false
+  enable: true
+  css:
+    -
+  js:
+    - /js/mermaid-init.js
