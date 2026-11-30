@@ -59,9 +59,9 @@ prismjs:
   line_number: true
   tab_replace: ''
 
-# Mermaid diagrams (Keep loads mermaid.js only when enabled)
+# Mermaid diagrams (using local vendor bundle via Keep inject)
 mermaid:
-  enable: true
+  enable: false
   version: 10.5.0
 # Home page setting
 index_generator:
