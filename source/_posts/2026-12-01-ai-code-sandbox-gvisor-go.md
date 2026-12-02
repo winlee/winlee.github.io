@@ -1,5 +1,5 @@
 ---
-title: AI 生成代码的沙箱隔离架构：从 Docker 隐患到 Go + gVisor 落地实战
+title: AI 代码执行沙箱：Go + gVisor 实践
 date: 2026-12-01 02:45:00
 categories:
   - go
@@ -570,4 +570,3 @@ go run main.go
 1. [gVisor 官方架构与设计文档](https://gvisor.dev/docs/architecture_guide/)
 2. [Docker Engine API 与 Go SDK 官方规范](https://docs.docker.com/engine/api/sdk/)
 3. [Firecracker: Secure and Fast microVMs for Serverless Computing](https://firecracker-microvm.github.io/)
-4. [社区技术讨论：AI 生成代码沙箱隔离风险与架构实践](https://x.com/i/grok/share/c2hhcmQtMg_9d29cc0d-6234-4b84-adaf-7652e089af97)
