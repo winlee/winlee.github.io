@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      Python 面向对象第一关：类与实例 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            Python 面向对象第一关：类与实例
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2026-12-15</span>
+      </span>
+
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/python/">python</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Python/">Python</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1/">面向对象</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%B1%BB/">类</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AE%9E%E4%BE%8B/">实例</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>1.5k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>5 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>很多 Python 初学者会写 <code>class</code>，却说不清 <code>self</code> 到底是什么、实例属性存在哪里、<code>a.bank</code> 为什么能读到类里的值。这篇是面向对象系列的第一关，只解决一个问题：<strong>类和实例到底是什么关系</strong>。读完你应该能解释 <code>a.deposit(200)</code> 背后发生了什么，并预判类属性与实例属性冲突时的结果。</p>
+<h2 id="1-从一段银行账户代码说起"><a href="#1-从一段银行账户代码说起" class="headerlink" title="1. 从一段银行账户代码说起"></a>1. 从一段银行账户代码说起</h2><p>类是把数据和操作数据的行为装在一起。下面这个类有余额（数据），也能存钱取钱（行为）：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">BankAccount</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;银行账户：有余额，能存钱取钱。&quot;&quot;&quot;</span></span><br><span class="line"></span><br><span class="line">    bank = <span class="string">&quot;WorkBuddy Bank&quot;</span>   <span class="comment"># 类属性：所有实例共享</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">__init__</span>(<span class="params">self, owner, balance=<span class="number">0</span></span>):</span><br><span class="line">        <span class="variable language_">self</span>.owner = owner</span><br><span class="line">        <span class="variable language_">self</span>.balance = balance</span><br><span class="line"></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">deposit</span>(<span class="params">self, amount</span>):</span><br><span class="line">        <span class="variable language_">self</span>.balance += amount</span><br><span class="line">        <span class="keyword">return</span> <span class="variable language_">self</span>.balance</span><br><span class="line"></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">withdraw</span>(<span class="params">self, amount</span>):</span><br><span class="line">        <span class="keyword">if</span> amount &gt; <span class="variable language_">self</span>.balance:</span><br><span class="line">            <span class="keyword">raise</span> ValueError(<span class="string">&quot;余额不足&quot;</span>)</span><br><span class="line">        <span class="variable language_">self</span>.balance -= amount</span><br><span class="line">        <span class="keyword">return</span> <span class="variable language_">self</span>.balance</span><br><span class="line"></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">info</span>(<span class="params">self</span>):</span><br><span class="line">        <span class="keyword">return</span> <span class="string">f&quot;<span class="subst">&#123;self.owner&#125;</span> 在 <span class="subst">&#123;self.bank&#125;</span> 的余额是 <span class="subst">&#123;self.balance&#125;</span>&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>创建两个实例并调用方法：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">a = BankAccount(<span class="string">&quot;Alice&quot;</span>, <span class="number">100</span>)</span><br><span class="line">b = BankAccount(<span class="string">&quot;Bob&quot;</span>, <span class="number">50</span>)</span><br><span class="line"></span><br><span class="line">a.deposit(<span class="number">200</span>)</span><br><span class="line"><span class="built_in">print</span>(a.info())       <span class="comment"># Alice 在 WorkBuddy Bank 的余额是 300</span></span><br><span class="line"><span class="built_in">print</span>(b.info())       <span class="comment"># Bob 在 WorkBuddy Bank 的余额是 50</span></span><br></pre></td></tr></table></figure>
+
+<p><code>a</code> 存钱后余额变了，<code>b</code> 完全没变。这不是理所当然的——它源于实例各自持有一份数据，下一节会看到这份数据存在哪里。</p>
+<h2 id="2-self-到底是什么"><a href="#2-self-到底是什么" class="headerlink" title="2. self 到底是什么"></a>2. self 到底是什么</h2><p><code>self</code> 不是关键字，也不是魔法。它只是方法签名里的第一个参数名，你完全可以叫它 <code>this</code>。关键在于<strong>调用时 Python 自动把实例塞进第一个参数</strong>：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">a.deposit(<span class="number">200</span>)                    <span class="comment"># 等价于</span></span><br><span class="line">BankAccount.deposit(a, <span class="number">200</span>)       <span class="comment"># 手动把实例作为第一个参数传入</span></span><br></pre></td></tr></table></figure>
+
+<p>两种写法效果完全一样。所以 <code>self.balance</code> 并不是什么特殊语法，它就是”取这个实例的 <code>balance</code> 属性”。方法里的 <code>self</code> 指向谁，取决于这次调用是谁发起的。</p>
+<p>这也解释了为什么定义方法时<strong>必须</strong>写第一个参数：调用 <code>a.deposit(200)</code> 时实例已经占了第一个位置，你写的 <code>200</code> 会落到第二个参数上。</p>
+<h2 id="3-init-的职责：初始化，不是创建"><a href="#3-init-的职责：初始化，不是创建" class="headerlink" title="3. init 的职责：初始化，不是创建"></a>3. <strong>init</strong> 的职责：初始化，不是创建</h2><p>一个常见误解是把 <code>__init__</code> 当成构造函数。实际上执行 <code>BankAccount(&quot;Alice&quot;, 100)</code> 时，实例已经被创建好了，Python 才调用 <code>__init__</code>，把新实例作为 <code>self</code> 传进去：</p>
+<ol>
+<li>Python 创建新实例；</li>
+<li>把实例和参数一起传给 <code>__init__</code>；</li>
+<li>你在 <code>__init__</code> 里往 <code>self</code> 上挂属性。</li>
+</ol>
+<p>因此 <code>__init__</code> 不返回实例（返回非 <code>None</code> 会报错），它只负责把实例初始化到可用状态。真正负责创建实例的是 <code>__new__</code>，但日常业务代码几乎不需要动它——只有实现单例、不可变类型等场景才会涉及。</p>
+<h2 id="4-数据和方法住在不同地方"><a href="#4-数据和方法住在不同地方" class="headerlink" title="4. 数据和方法住在不同地方"></a>4. 数据和方法住在不同地方</h2><p>这是理解后续所有 OOP 内容的地基：</p>
+<ul>
+<li><strong>实例数据</strong> → 存在每个实例的 <code>__dict__</code> 里</li>
+<li><strong>方法</strong> → 存在类的 <code>__dict__</code> 里，所有实例共享</li>
+</ul>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="built_in">print</span>(a.__dict__)   <span class="comment"># &#123;&#x27;owner&#x27;: &#x27;Alice&#x27;, &#x27;balance&#x27;: 100&#125;</span></span><br><span class="line"><span class="built_in">print</span>(b.__dict__)   <span class="comment"># &#123;&#x27;owner&#x27;: &#x27;Bob&#x27;, &#x27;balance&#x27;: 50&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>你会发现 <code>__dict__</code> 里只有 <code>owner</code> 和 <code>balance</code>，没有 <code>deposit</code>、没有 <code>info</code>。方法不在实例身上，而是通过类共享的函数对象。</p>
+<p>看一眼类字典（本机为 Python 3.13，不同版本内部字段略有差异）：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="built_in">print</span>(<span class="built_in">list</span>(BankAccount.__dict__.keys()))</span><br><span class="line"><span class="comment"># [&#x27;__module__&#x27;, &#x27;__firstlineno__&#x27;, &#x27;__doc__&#x27;, &#x27;bank&#x27;, &#x27;__init__&#x27;,</span></span><br><span class="line"><span class="comment">#  &#x27;deposit&#x27;, &#x27;withdraw&#x27;, &#x27;info&#x27;, &#x27;__static_attributes__&#x27;,</span></span><br><span class="line"><span class="comment">#  &#x27;__dict__&#x27;, &#x27;__weakref__&#x27;]</span></span><br></pre></td></tr></table></figure>
+
+<p><code>deposit</code>、<code>withdraw</code>、<code>info</code> 和 <code>bank</code> 都在类里。所以一万个 <code>BankAccount</code> 实例并不会复制一万份方法代码，它们共享同一份函数对象，只各自持有一份数据字典。</p>
+<h2 id="5-类属性与实例属性：第一个坑"><a href="#5-类属性与实例属性：第一个坑" class="headerlink" title="5. 类属性与实例属性：第一个坑"></a>5. 类属性与实例属性：第一个坑</h2><p><code>bank = &quot;WorkBuddy Bank&quot;</code> 写在类体里、不在 <code>__init__</code> 里，所以它是<strong>类属性</strong>。读 <code>a.bank</code> 时，Python 先在 <code>a.__dict__</code> 里找，找不到就去类里找——于是拿到了 <code>&quot;WorkBuddy Bank&quot;</code>。</p>
+<p>坑出现在赋值时：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">a.bank = <span class="string">&quot;My Bank&quot;</span></span><br><span class="line"><span class="built_in">print</span>(a.bank)                <span class="comment"># My Bank</span></span><br><span class="line"><span class="built_in">print</span>(b.bank)                <span class="comment"># WorkBuddy Bank</span></span><br><span class="line"><span class="built_in">print</span>(BankAccount.bank)      <span class="comment"># WorkBuddy Bank</span></span><br><span class="line"><span class="built_in">print</span>(a.__dict__)</span><br><span class="line"><span class="comment"># &#123;&#x27;owner&#x27;: &#x27;Alice&#x27;, &#x27;balance&#x27;: 100, &#x27;bank&#x27;: &#x27;My Bank&#x27;&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p><code>a.bank = ...</code> 并不会修改类属性，而是在 <code>a.__dict__</code> 里新增了一个 <code>bank</code>。从此 <code>a.bank</code> 优先读到实例自己的值，<strong>遮蔽</strong>了类属性；<code>b</code> 和类本身不受影响。</p>
+<p>更危险的是<strong>可变的类属性</strong>：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">Team</span>:</span><br><span class="line">    members = []      <span class="comment"># 所有实例共享同一个列表</span></span><br><span class="line"></span><br><span class="line">t1 = Team()</span><br><span class="line">t2 = Team()</span><br><span class="line">t1.members.append(<span class="string">&quot;Alice&quot;</span>)</span><br><span class="line"><span class="built_in">print</span>(t2.members)     <span class="comment"># [&#x27;Alice&#x27;] —— t2 也被改了</span></span><br></pre></td></tr></table></figure>
+
+<p>正确做法是把可变状态放到 <code>__init__</code> 里，让每个实例各自持有一份：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">Team</span>:</span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">__init__</span>(<span class="params">self</span>):</span><br><span class="line">        <span class="variable language_">self</span>.members = []</span><br></pre></td></tr></table></figure>
+
+<p>判断标准很简单：<strong>如果属性的值是列表、字典或集合，就不要把它写成类属性</strong>。</p>
+<h2 id="6-练习与检查点"><a href="#6-练习与检查点" class="headerlink" title="6. 练习与检查点"></a>6. 练习与检查点</h2><p>学完这一关，建议自己动手完成三个练习：</p>
+<ol>
+<li>给 <code>BankAccount</code> 加一个 <code>transfer(self, other, amount)</code>，从自己转钱给另一个账户，余额不足时抛 <code>ValueError</code>。</li>
+<li>创建两个账户，转账 80 元，打印双方的 <code>__dict__</code> 验证结果。</li>
+<li>先猜再运行：<code>a.bank = &quot;My Bank&quot;</code> 之后，<code>a.bank</code>、<code>b.bank</code>、<code>BankAccount.bank</code> 各是什么？</li>
+</ol>
+<p>转账的参考答案刻意复用了已有方法，避免把校验逻辑写两遍：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">transfer</span>(<span class="params">self, other, amount</span>):</span><br><span class="line">    <span class="keyword">if</span> amount &gt; <span class="variable language_">self</span>.balance:</span><br><span class="line">        <span class="keyword">raise</span> ValueError(<span class="string">&quot;余额不足&quot;</span>)</span><br><span class="line">    <span class="variable language_">self</span>.withdraw(amount)</span><br><span class="line">    other.deposit(amount)</span><br></pre></td></tr></table></figure>
+
+<p>第 3 题的答案是通向下一关的钥匙：赋值发生在实例字典里，读取则遵循”先实例、后类”的查找顺序。把这条查找链讲清楚，就是第二关「属性查找」的主题。</p>
+<h2 id="7-参考文档"><a href="#7-参考文档" class="headerlink" title="7. 参考文档"></a>7. 参考文档</h2><ul>
+<li><a class="link"   target="_blank" rel="noopener" href="https://docs.python.org/3/tutorial/classes.html" >Python 官方文档：Classes<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://docs.python.org/3/reference/datamodel.html#the-standard-type-hierarchy" >Python 语言参考：The standard type hierarchy（实例字典与类字典）<i class="fas fa-external-link-alt"></i></a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.python.org/3/reference/datamodel.html#customizing-class-creation">Python 语言参考：Customizing class creation（<code>__new__</code> 与 <code>__init__</code>）</a></li>
+</ul>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Python/">Python</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1/">面向对象</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%B1%BB/">类</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E5%AE%9E%E4%BE%8B/">实例</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2026/12/01/ai-code-sandbox-gvisor-go/"
+                  title="AI 代码执行沙箱：Go + gVisor 实践"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">AI 代码执行沙箱：Go + gVisor 实践</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%BB%8E%E4%B8%80%E6%AE%B5%E9%93%B6%E8%A1%8C%E8%B4%A6%E6%88%B7%E4%BB%A3%E7%A0%81%E8%AF%B4%E8%B5%B7"><span class="nav-number">1.</span> <span class="nav-text">1. 从一段银行账户代码说起</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-self-%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-number">2.</span> <span class="nav-text">2. self 到底是什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-init-%E7%9A%84%E8%81%8C%E8%B4%A3%EF%BC%9A%E5%88%9D%E5%A7%8B%E5%8C%96%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%88%9B%E5%BB%BA"><span class="nav-number">3.</span> <span class="nav-text">3. init 的职责：初始化，不是创建</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%95%B0%E6%8D%AE%E5%92%8C%E6%96%B9%E6%B3%95%E4%BD%8F%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%9C%B0%E6%96%B9"><span class="nav-number">4.</span> <span class="nav-text">4. 数据和方法住在不同地方</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%B1%BB%E5%B1%9E%E6%80%A7%E4%B8%8E%E5%AE%9E%E4%BE%8B%E5%B1%9E%E6%80%A7%EF%BC%9A%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%9D%91"><span class="nav-number">5.</span> <span class="nav-text">5. 类属性与实例属性：第一个坑</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%BB%83%E4%B9%A0%E4%B8%8E%E6%A3%80%E6%9F%A5%E7%82%B9"><span class="nav-number">6.</span> <span class="nav-text">6. 练习与检查点</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%BB%8E%E4%B8%80%E6%AE%B5%E9%93%B6%E8%A1%8C%E8%B4%A6%E6%88%B7%E4%BB%A3%E7%A0%81%E8%AF%B4%E8%B5%B7"><span class="nav-number">1.</span> <span class="nav-text">1. 从一段银行账户代码说起</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-self-%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-number">2.</span> <span class="nav-text">2. self 到底是什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-init-%E7%9A%84%E8%81%8C%E8%B4%A3%EF%BC%9A%E5%88%9D%E5%A7%8B%E5%8C%96%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%88%9B%E5%BB%BA"><span class="nav-number">3.</span> <span class="nav-text">3. init 的职责：初始化，不是创建</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%95%B0%E6%8D%AE%E5%92%8C%E6%96%B9%E6%B3%95%E4%BD%8F%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%9C%B0%E6%96%B9"><span class="nav-number">4.</span> <span class="nav-text">4. 数据和方法住在不同地方</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%B1%BB%E5%B1%9E%E6%80%A7%E4%B8%8E%E5%AE%9E%E4%BE%8B%E5%B1%9E%E6%80%A7%EF%BC%9A%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%9D%91"><span class="nav-number">5.</span> <span class="nav-text">5. 类属性与实例属性：第一个坑</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%BB%83%E4%B9%A0%E4%B8%8E%E6%A3%80%E6%9F%A5%E7%82%B9"><span class="nav-number">6.</span> <span class="nav-text">6. 练习与检查点</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
