@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      Kubernetes 上手笔记：Pod 优雅退出、核心配置与故障排查 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            Kubernetes 上手笔记：Pod 优雅退出、核心配置与故障排查
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2026-12-16</span>
+      </span>
+
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E4%BC%98%E9%9B%85%E9%80%80%E5%87%BA/">优雅退出</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Pod/">Pod</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/preStop/">preStop</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%BB%9A%E5%8A%A8%E6%9B%B4%E6%96%B0/">滚动更新</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>3.2k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>13 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>这篇文章要解决一个很具体的问题：服务上了 K8s 之后，每次发布或缩容都会零星冒出 502，而排查时发现应用日志里根本没有「收到关闭信号」的记录。根因通常落在两处——<code>preStop</code> 钩子和 <code>terminationGracePeriodSeconds</code>（注意不是 terminateGracefulStopSeconds）。下面从这两个点展开，再补齐日常配置、发布策略和排障路径，形成一条能直接用于上手的链路。</p>
+<h2 id="1-先建立模型：集群里到底谁在干什么"><a href="#1-先建立模型：集群里到底谁在干什么" class="headerlink" title="1. 先建立模型：集群里到底谁在干什么"></a>1. 先建立模型：集群里到底谁在干什么</h2><p>看终止流程之前必须先知道是哪些组件在配合，否则时序图只是背下来。</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>所在位置</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>kube-apiserver</td>
+<td>控制面</td>
+<td>唯一入口，所有读写都经过它；本身无状态</td>
+</tr>
+<tr>
+<td>etcd</td>
+<td>控制面</td>
+<td>集群唯一状态源，watch 事件的源头</td>
+</tr>
+<tr>
+<td>kube-scheduler</td>
+<td>控制面</td>
+<td>为未绑定的 Pod 选节点，分 filter（可用节点）和 score（打分）两步</td>
+</tr>
+<tr>
+<td>kube-controller-manager</td>
+<td>控制面</td>
+<td>跑各种 reconcile 循环，如 ReplicaSet、EndpointSlice、Node 控制器</td>
+</tr>
+<tr>
+<td>kubelet</td>
+<td>每个节点</td>
+<td>节点上的「小经理」，管 Pod 生命周期、执行探针、执行 preStop、发信号</td>
+</tr>
+<tr>
+<td>kube-proxy</td>
+<td>每个节点</td>
+<td>把 Service 规则下发成本机 iptables &#x2F; IPVS 规则</td>
+</tr>
+<tr>
+<td>containerd</td>
+<td>每个节点</td>
+<td>真正的容器运行时，负责起停容器、发信号</td>
+</tr>
+</tbody></table>
+<p>关键心智模型是 <strong>reconcile</strong>：除了 kubelet 在自己节点上做本地决策，其余控制器都在「读期望状态 → 比对实际状态 → 调优」的循环里，都是异步的、有延迟的。优雅退出之所以需要 <code>preStop</code>，本质原因就是「Pod 被标记删除」和「流量真的不再进来」这两件事不是同一个瞬间发生的。</p>
+<h2 id="2-Pod-终止的完整时序"><a href="#2-Pod-终止的完整时序" class="headerlink" title="2. Pod 终止的完整时序"></a>2. Pod 终止的完整时序</h2><p>下面这条链路是官方文档 <code>Termination of Pods</code> 给出的流程，把每一步的责任方标出来：</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>发生的事</th>
+<th>责任方</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>发出删除请求，默认宽限期 30 秒；API 里写入「超过这个时间点即可强杀」</td>
+<td>kubectl → apiserver</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Pod 状态显示 <code>Terminating</code>，kubelet 观察到带宽限期的终止标记，开始本地关停流程</td>
+<td>apiserver → kubelet</td>
+</tr>
+<tr>
+<td>3</td>
+<td>执行 <code>preStop</code> 钩子（<code>terminationGracePeriodSeconds</code> 不为 0 时）</td>
+<td>kubelet → containerd</td>
+</tr>
+<tr>
+<td>4</td>
+<td>钩子结束后，向容器内 PID 1 发送 TERM 信号（或镜像 <code>STOPSIGNAL</code> 指定的信号）</td>
+<td>kubelet → containerd</td>
+</tr>
+<tr>
+<td>5</td>
+<td>同时，控制面把该 Pod 从 EndpointSlice 里标记为 terminating，<code>ready</code> 置为 false，负载均衡不再把常规流量给它</td>
+<td>EndpointSlice 控制器</td>
+</tr>
+<tr>
+<td>6</td>
+<td>宽限期到点仍有进程存活 → SIGKILL</td>
+<td>kubelet</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Pod 进入终态（<code>Failed</code> &#x2F; <code>Succeeded</code>），对象才从 API 中删除</td>
+<td>kubelet → apiserver</td>
+</tr>
+</tbody></table>
+<p>有三个容易被忽略的细节，恰好是面试和线上问题的高发点：</p>
+<ul>
+<li><strong>第 3 步和第 5 步是并行的</strong>。preStop 在执行时，Pod 已经不可用了，但流量摘除的传播有延迟，这段「两边都不确定」的窗口就是 502 的来源。</li>
+<li><strong>容器的 TERM 信号是异步、无序下发的</strong>。官方明确说明不保证各容器的处理顺序；如果顺序重要，要么用 preStop 做同步，要么改用原生 sidecar（<code>restartPolicy: Always</code> 的 init container），kubelet 会等最后一个主容器完全终止后才给 sidecar 发 TERM，并按定义逆序终止。</li>
+<li><strong>kubelet 或容器运行时在等待期间重启，会从头重来一次完整宽限期</strong>，不是接着剩余时间算。</li>
+</ul>
+<h2 id="3-preStop-与-terminationGracePeriodSeconds"><a href="#3-preStop-与-terminationGracePeriodSeconds" class="headerlink" title="3. preStop 与 terminationGracePeriodSeconds"></a>3. preStop 与 terminationGracePeriodSeconds</h2><h3 id="3-1-语义边界"><a href="#3-1-语义边界" class="headerlink" title="3.1 语义边界"></a>3.1 语义边界</h3><p><code>terminationGracePeriodSeconds</code> 是从删除标记写入到 SIGKILL 的总预算，默认 <strong>30 秒</strong>。它包含 preStop 的执行时间，不是额外叠加的。官方文档补充了一个兜底行为：如果宽限期到点时 preStop 还在跑，kubelet 会申请一次 <strong>2 秒的临时延长</strong>，然后强杀。</p>
+<p>由此得到预算公式：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">terminationGracePeriodSeconds &gt; preStop 耗时 + 应用处理存量请求耗时 + 传播余量(建议 3~5s)</span><br></pre></td></tr></table></figure>
+
+<p>反过来算一下常见配置：preStop 5s + 应用优雅关闭 20s + 余量 5s &#x3D; 30s，刚好贴边，一旦慢查询拖长就直接被 SIGKILL，表现出来就是「偶发 502 + 日志断在中间」。所以配 40s 更稳。</p>
+<h3 id="3-2-两种写法"><a href="#3-2-两种写法" class="headerlink" title="3.2 两种写法"></a>3.2 两种写法</h3><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">terminationGracePeriodSeconds:</span> <span class="number">40</span></span><br><span class="line">  <span class="attr">containers:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">app</span></span><br><span class="line">      <span class="attr">image:</span> <span class="string">registry.example.com/app:v1.2.0</span></span><br><span class="line">      <span class="attr">lifecycle:</span></span><br><span class="line">        <span class="attr">preStop:</span></span><br><span class="line">          <span class="attr">exec:</span></span><br><span class="line">            <span class="attr">command:</span> [<span class="string">&quot;/bin/sh&quot;</span>, <span class="string">&quot;-c&quot;</span>, <span class="string">&quot;sleep 5&quot;</span>]</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">lifecycle:</span></span><br><span class="line">  <span class="attr">preStop:</span></span><br><span class="line">    <span class="attr">httpGet:</span></span><br><span class="line">      <span class="attr">path:</span> <span class="string">/shutdown</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
+
+<p><code>exec</code> 的坑在于镜像：distroless、scratch、chaos 精简镜像里没有 <code>/bin/sh</code>，<code>exec</code> 会直接失败（kubelet 只记录事件，不会阻止终止），钩子等于没配。这类镜像改用 <code>httpGet</code>，调一个「先把 readiness 置失败，再等几秒」的接口，效果等价且不依赖 shell。</p>
+<h3 id="3-3-为什么-sleep-5-能解决问题，以及它已经不够好了"><a href="#3-3-为什么-sleep-5-能解决问题，以及它已经不够好了" class="headerlink" title="3.3 为什么 sleep 5 能解决问题，以及它已经不够好了"></a>3.3 为什么 sleep 5 能解决问题，以及它已经不够好了</h3><p>传统解释是：kube-proxy 监听 EndpointSlice 变化并下发 iptables 规则存在毫秒到秒级延迟，Ingress、云负载均衡的 target 同步更慢，所以先让应用「活着但不再接新流量」，等规则收敛完再发 TERM。</p>
+<p>新版本这个前提部分被削弱了：从 v1.26 起，终止中的端点不会被立即移出 EndpointSlice，而是带上 terminating 状态、<code>ready</code> 恒为 false，同时暴露一个 <code>serving</code> 条件供需要排空连接的场景判断。也就是说，规范的 LB 本来就不会再把新流量给它。</p>
+<p>但实践中仍然建议保留短 preStop，原因很实在：集群外的网关、老版本 Ingress Controller、自建四层代理不一定按新语义消费这个状态；长连接（gRPC 流、WebSocket、SSE）也不会因为端点变 false 就立刻断开。sleep 的成本是几秒，收益是消除一整类偶发 502，性价比依然成立。<strong>与版本相关</strong>，集群组件版本越新、链路越短，sleep 越可以缩短甚至去掉。</p>
+<h2 id="4-应用侧要配合的三件事"><a href="#4-应用侧要配合的三件事" class="headerlink" title="4. 应用侧要配合的三件事"></a>4. 应用侧要配合的三件事</h2><p>preStop 只是让应用多活几秒，真正把请求处理完的还是应用自己。</p>
+<h3 id="4-1-Go-服务标准写法"><a href="#4-1-Go-服务标准写法" class="headerlink" title="4.1 Go 服务标准写法"></a>4.1 Go 服务标准写法</h3><figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">main</span><span class="params">()</span></span> &#123;</span><br><span class="line">	srv := &amp;http.Server&#123;Addr: <span class="string">&quot;:8080&quot;</span>, Handler: mux&#125;</span><br><span class="line"></span><br><span class="line">	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)</span><br><span class="line">	<span class="keyword">defer</span> stop()</span><br><span class="line"></span><br><span class="line">	<span class="keyword">go</span> <span class="function"><span class="keyword">func</span><span class="params">()</span></span> &#123;</span><br><span class="line">		<span class="keyword">if</span> err := srv.ListenAndServe(); err != <span class="literal">nil</span> &amp;&amp; err != http.ErrServerClosed &#123;</span><br><span class="line">			log.Fatal(err)</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;()</span><br><span class="line"></span><br><span class="line">	&lt;-ctx.Done() <span class="comment">// 收到 SIGTERM</span></span><br><span class="line"></span><br><span class="line">	<span class="comment">// 1) 若有 /readyz，先置为失败，让端点尽快摘除</span></span><br><span class="line">	<span class="comment">// 2) 再优雅关闭：停止接受新连接，等待存量请求跑完</span></span><br><span class="line">	shutdownCtx, cancel := context.WithTimeout(context.Background(), <span class="number">25</span>*time.Second)</span><br><span class="line">	<span class="keyword">defer</span> cancel()</span><br><span class="line">	<span class="keyword">if</span> err := srv.Shutdown(shutdownCtx); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		log.Printf(<span class="string">&quot;graceful shutdown timeout: %v&quot;</span>, err)</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	db.Close()      <span class="comment">// 关闭连接池</span></span><br><span class="line">	producer.Flush() <span class="comment">// 提交 offset / flush 日志</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>超时值必须小于 <code>terminationGracePeriodSeconds</code> 减去 preStop 时长，否则应用还没来得及关完就被 SIGKILL。</p>
+<h3 id="4-2-PID-1-必须能收到信号"><a href="#4-2-PID-1-必须能收到信号" class="headerlink" title="4.2 PID 1 必须能收到信号"></a>4.2 PID 1 必须能收到信号</h3><p>Dockerfile 用 shell 形式 <code>CMD java -jar app.jar</code>，PID 1 是 <code>sh</code>，而 <code>sh</code> 不会把 SIGTERM 转发给子进程。结果是应用永远收不到关闭信号，硬扛 30 秒后被 SIGKILL，每次发布都掉请求。修法：改成 exec 形式 <code>CMD [&quot;java&quot;,&quot;-jar&quot;,&quot;app.jar&quot;]</code>，或在启动命令前加 <code>tini</code> &#x2F; <code>--init</code>。</p>
+<h3 id="4-3-停止信号不一定是-SIGTERM"><a href="#4-3-停止信号不一定是-SIGTERM" class="headerlink" title="4.3 停止信号不一定是 SIGTERM"></a>4.3 停止信号不一定是 SIGTERM</h3><p>容器运行时默认发 SIGTERM（containerd、CRI-O 一致），但会优先遵循镜像里的 <code>STOPSIGNAL</code> 指令。如果需要 Pod 级别覆盖，v1.33 起有 <code>ContainerStopSignals</code> 特性门控（Alpha，默认关闭），可在 <code>lifecycle.stopSignal</code> 指定，且要求 <code>spec.os.name</code> 存在。<strong>与版本相关</strong>，生产上不要依赖未 GA 的字段。</p>
+<h2 id="5-核心配置清单"><a href="#5-核心配置清单" class="headerlink" title="5. 核心配置清单"></a>5. 核心配置清单</h2><p>一个带注释的 Deployment 模板，覆盖日常 90% 的字段：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">apps/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Deployment</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">app</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line">  <span class="attr">labels:</span> &#123; <span class="attr">app:</span> <span class="string">app</span> &#125;</span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">replicas:</span> <span class="number">3</span></span><br><span class="line">  <span class="attr">revisionHistoryLimit:</span> <span class="number">5</span>          <span class="comment"># 默认 10</span></span><br><span class="line">  <span class="attr">progressDeadlineSeconds:</span> <span class="number">600</span>     <span class="comment"># 默认 600，超过则判定发布失败</span></span><br><span class="line">  <span class="attr">strategy:</span></span><br><span class="line">    <span class="attr">type:</span> <span class="string">RollingUpdate</span></span><br><span class="line">    <span class="attr">rollingUpdate:</span></span><br><span class="line">      <span class="attr">maxSurge:</span> <span class="number">1</span>                  <span class="comment"># 允许多起 1 个</span></span><br><span class="line">      <span class="attr">maxUnavailable:</span> <span class="number">0</span>            <span class="comment"># 发布期不允许少，先扩后缩</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span> &#123; <span class="attr">app:</span> <span class="string">app</span> &#125;      <span class="comment"># 必须与 template.labels 一致，创建后不可改</span></span><br><span class="line">  <span class="attr">template:</span></span><br><span class="line">    <span class="attr">metadata:</span></span><br><span class="line">      <span class="attr">labels:</span> &#123; <span class="attr">app:</span> <span class="string">app</span> &#125;</span><br><span class="line">    <span class="attr">spec:</span></span><br><span class="line">      <span class="attr">terminationGracePeriodSeconds:</span> <span class="number">40</span></span><br><span class="line">      <span class="attr">serviceAccountName:</span> <span class="string">app-sa</span></span><br><span class="line">      <span class="attr">nodeSelector:</span> &#123; <span class="attr">disktype:</span> <span class="string">ssd</span> &#125;</span><br><span class="line">      <span class="attr">tolerations:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">dedicated</span></span><br><span class="line">          <span class="attr">operator:</span> <span class="string">Equal</span></span><br><span class="line">          <span class="attr">value:</span> <span class="string">app</span></span><br><span class="line">          <span class="attr">effect:</span> <span class="string">NoSchedule</span></span><br><span class="line">      <span class="attr">topologySpreadConstraints:</span>   <span class="comment"># 打散到不同可用区</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">maxSkew:</span> <span class="number">1</span></span><br><span class="line">          <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">          <span class="attr">whenUnsatisfiable:</span> <span class="string">ScheduleAnyway</span></span><br><span class="line">          <span class="attr">labelSelector:</span> &#123; <span class="attr">matchLabels:</span> &#123; <span class="attr">app:</span> <span class="string">app</span> &#125; &#125;</span><br><span class="line">      <span class="attr">containers:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">app</span></span><br><span class="line">          <span class="attr">image:</span> <span class="string">registry.example.com/app:v1.2.0</span></span><br><span class="line">          <span class="attr">imagePullPolicy:</span> <span class="string">IfNotPresent</span></span><br><span class="line">          <span class="attr">ports:</span> [&#123; <span class="attr">containerPort:</span> <span class="number">8080</span> &#125;]</span><br><span class="line">          <span class="attr">resources:</span></span><br><span class="line">            <span class="attr">requests:</span> &#123; <span class="attr">cpu:</span> <span class="string">500m</span>, <span class="attr">memory:</span> <span class="string">512Mi</span> &#125;  <span class="comment"># 影响调度与 QoS</span></span><br><span class="line">            <span class="attr">limits:</span> &#123; <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span>, <span class="attr">memory:</span> <span class="string">1Gi</span> &#125;       <span class="comment"># 超内存 OOMKilled，超 CPU 被限流</span></span><br><span class="line">          <span class="attr">envFrom:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">configMapRef:</span> &#123; <span class="attr">name:</span> <span class="string">app-config</span> &#125;</span><br><span class="line">            <span class="bullet">-</span> <span class="attr">secretRef:</span> &#123; <span class="attr">name:</span> <span class="string">app-secret</span> &#125;</span><br><span class="line">          <span class="attr">volumeMounts:</span></span><br><span class="line">            <span class="bullet">-</span> &#123; <span class="attr">name:</span> <span class="string">data</span>, <span class="attr">mountPath:</span> <span class="string">/data</span> &#125;</span><br><span class="line">          <span class="attr">lifecycle:</span></span><br><span class="line">            <span class="attr">preStop:</span></span><br><span class="line">              <span class="attr">exec:</span></span><br><span class="line">                <span class="attr">command:</span> [<span class="string">&quot;/bin/sh&quot;</span>, <span class="string">&quot;-c&quot;</span>, <span class="string">&quot;sleep 5&quot;</span>]</span><br><span class="line">          <span class="attr">readinessProbe:</span>        <span class="comment"># 决定是否接流量，失败只摘除不重启</span></span><br><span class="line">            <span class="attr">httpGet:</span> &#123; <span class="attr">path:</span> <span class="string">/readyz</span>, <span class="attr">port:</span> <span class="number">8080</span> &#125;</span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">5</span></span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">1</span></span><br><span class="line">          <span class="attr">livenessProbe:</span>         <span class="comment"># 决定是否重启，失败会杀容器</span></span><br><span class="line">            <span class="attr">httpGet:</span> &#123; <span class="attr">path:</span> <span class="string">/healthz</span>, <span class="attr">port:</span> <span class="number">8080</span> &#125;</span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">10</span></span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">3</span></span><br><span class="line">          <span class="attr">startupProbe:</span>          <span class="comment"># 启动慢的应用必备</span></span><br><span class="line">            <span class="attr">httpGet:</span> &#123; <span class="attr">path:</span> <span class="string">/healthz</span>, <span class="attr">port:</span> <span class="number">8080</span> &#125;</span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">30</span> <span class="comment"># 30 × 2s，最多容忍 60s 启动</span></span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">2</span></span><br><span class="line">      <span class="attr">volumes:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">data</span></span><br><span class="line">          <span class="attr">persistentVolumeClaim:</span> &#123; <span class="attr">claimName:</span> <span class="string">app-pvc</span> &#125;</span><br><span class="line">      <span class="attr">imagePullSecrets:</span> [&#123; <span class="attr">name:</span> <span class="string">regcred</span> &#125;]</span><br></pre></td></tr></table></figure>
+
+<p>其余对象只需记住各自的边界：</p>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>职责</th>
+<th>关键点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Service</td>
+<td>一组 Pod 的稳定 VIP + 四层负载</td>
+<td>靠 <code>selector</code> 选 Pod；类型 ClusterIP &#x2F; NodePort &#x2F; LoadBalancer &#x2F; Headless（<code>clusterIP: None</code>，给 StatefulSet 用）</td>
+</tr>
+<tr>
+<td>Ingress</td>
+<td>七层路由，域名&#x2F;路径 → Service</td>
+<td>必须有 Ingress Controller 才生效</td>
+</tr>
+<tr>
+<td>ConfigMap &#x2F; Secret</td>
+<td>拆分配置与敏感信息</td>
+<td>挂成 volume 会随 kubelet 周期同步更新，注入成 env 不会变，必须重启</td>
+</tr>
+<tr>
+<td>PVC &#x2F; StorageClass</td>
+<td>存储申请与供给</td>
+<td><code>ReadWriteOnce</code> 只能单节点读写</td>
+</tr>
+<tr>
+<td>StatefulSet</td>
+<td>有状态负载</td>
+<td>稳定域名 <code>pod-0.svc</code>、按序启停、<code>volumeClaimTemplates</code> 独立存储</td>
+</tr>
+<tr>
+<td>DaemonSet</td>
+<td>每节点一份</td>
+<td>日志采集、CNI、监控 agent</td>
+</tr>
+<tr>
+<td>Job &#x2F; CronJob</td>
+<td>一次性 &#x2F; 定时任务</td>
+<td>注意 <code>concurrencyPolicy</code> 与 <code>startingDeadlineSeconds</code></td>
+</tr>
+<tr>
+<td>HPA</td>
+<td>按指标扩缩容</td>
+<td>依赖 metrics-server，且必须设 requests 才能算利用率</td>
+</tr>
+</tbody></table>
+<p><strong>资源与 QoS</strong>：requests 等于 limits 为 <code>Guaranteed</code>，最稳、最后被驱逐；只设 requests 为 <code>Burstable</code>；都不设为 <code>BestEffort</code>，最先被驱逐。CPU 是可压缩资源，超限只是被节流；内存不可压缩，超 limit 直接 OOMKilled。</p>
+<h2 id="6-零中断发布"><a href="#6-零中断发布" class="headerlink" title="6. 零中断发布"></a>6. 零中断发布</h2><p>滚动更新时，「新 Pod 起来」和「旧 Pod 退出」是两条链，任何一条断都会掉请求：</p>
+<ul>
+<li><strong>入口侧</strong>：<code>maxSurge: 1</code> + <code>maxUnavailable: 0</code>，保证先有新的 Ready 实例再动旧的；<code>readinessProbe</code> 决定新 Pod 何时接流量，探针太松会把流量打给还没热好的实例。</li>
+<li><strong>出口侧</strong>：<code>preStop</code> 拖住 + 应用处理 SIGTERM + 足够的宽限期，保证旧实例退出前把存量请求做完。</li>
+<li><strong>兜底</strong>：<code>PodDisruptionBudget</code> 限制节点驱逐、集群升级时的并发下线数，这是滚动更新管不到的场景。</li>
+</ul>
+<h2 id="7-排障路径"><a href="#7-排障路径" class="headerlink" title="7. 排障路径"></a>7. 排障路径</h2><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>第一步</th>
+<th>常见根因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pod 长时间 <code>Pending</code></td>
+<td><code>kubectl describe pod</code> 看 Events 里的 <code>FailedScheduling</code></td>
+<td>资源不足、nodeSelector&#x2F;affinity 不匹配、taint 没有对应 toleration、PVC 未绑定</td>
+</tr>
+<tr>
+<td><code>CrashLoopBackOff</code></td>
+<td><code>kubectl logs --previous</code> 看上个容器日志</td>
+<td>配置缺失、依赖连不上、<code>OOMKilled</code>（看 <code>Last State</code> 的 Reason）、被 liveness 误杀（Events 里有 <code>Liveness probe failed</code>）</td>
+</tr>
+<tr>
+<td><code>ImagePullBackOff</code></td>
+<td><code>describe</code> 看拉取报错</td>
+<td>镜像名&#x2F;tag 错、私有仓库缺 <code>imagePullSecrets</code>、节点出网受限</td>
+</tr>
+<tr>
+<td>Service 访问不通</td>
+<td><code>kubectl get endpoints &lt;svc&gt;</code> 有没有后端地址</td>
+<td>selector 不匹配、Pod 未 Ready、<code>targetPort</code> 写错、NetworkPolicy 拦截、CoreDNS 异常</td>
+</tr>
+<tr>
+<td>发布后偶发 502</td>
+<td>看旧 Pod 是否被 SIGKILL（<code>Last State</code> 为 <code>Error</code>、exit 137）</td>
+<td>preStop 缺失、宽限期小于应用关闭耗时、PID 1 不转发 SIGTERM</td>
+</tr>
+<tr>
+<td>配置改了不生效</td>
+<td>确认注入方式</td>
+<td>env 注入不会热更新；volume 挂载要应用自己 watch 文件</td>
+</tr>
+</tbody></table>
+<p>exit code 137 &#x3D; 128 + 9，即被 SIGKILL；143 &#x3D; 128 + 15，是收到 SIGTERM 后正常退出。这两个数字在判断「优雅退出有没有生效」时非常有用。</p>
+<h2 id="8-上手实验"><a href="#8-上手实验" class="headerlink" title="8. 上手实验"></a>8. 上手实验</h2><p>装 <code>kind</code> 或 <code>minikube</code> 起单机集群，五个实验串起来就能把上面的机制跑通：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 0. 基础动作</span></span><br><span class="line">kubectl create deploy web --image=nginx --replicas=3</span><br><span class="line">kubectl get pod -w</span><br><span class="line">kubectl get endpoints web -w          <span class="comment"># 观察后端地址增删</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 1. 加 preStop sleep 10，观察 Terminating 挂多久</span></span><br><span class="line">kubectl delete pod &lt;name&gt;</span><br><span class="line"></span><br><span class="line"><span class="comment"># 2. 造一个不处理 SIGTERM 的容器，观察 30 秒后被 SIGKILL</span></span><br><span class="line"><span class="comment">#    CMD [&quot;sh&quot;,&quot;-c&quot;,&quot;...&quot;] 形式，PID 1 是 sh，不转发信号</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 3. readiness 失败：摘流量但不重启</span></span><br><span class="line"><span class="comment">#    4. liveness 失败：容器被重启，RESTARTS 增长</span></span><br><span class="line"><span class="comment"># 5. limits.memory 设 32Mi 跑 nginx，看 OOMKilled</span></span><br><span class="line">kubectl describe pod &lt;name&gt; | grep -A5 <span class="string">&quot;Last State&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>判断标准很简单：实验 1 里 <code>Terminating</code> 的停留时间应该接近 preStop 时长；实验 5 里 <code>Last State.Reason</code> 必须是 <code>OOMKilled</code>。亲手看过一次，比读十篇笔记都牢。</p>
+<h2 id="9-参考文档"><a href="#9-参考文档" class="headerlink" title="9. 参考文档"></a>9. 参考文档</h2><ul>
+<li>Kubernetes 官方文档：Termination of Pods — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/" >https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Pod Lifecycle — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/" >https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Container Lifecycle Hooks — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/" >https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 教程：Pods And Endpoints Termination Flow — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/tutorials/services/pods-and-endpoint-termination-flow/" >https://kubernetes.io/docs/tutorials/services/pods-and-endpoint-termination-flow/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Liveness, Readiness and Startup Probes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/" >https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Managing Resources for Containers — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" >https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Deployments — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" >https://kubernetes.io/docs/concepts/workloads/controllers/deployment/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Service — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/service/" >https://kubernetes.io/docs/concepts/services-networking/service/<i class="fas fa-external-link-alt"></i></a></li>
+</ul>
+<blockquote>
+<p>（注：部分内容由豆包 AI 生成）</p>
+</blockquote>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E4%BC%98%E9%9B%85%E9%80%80%E5%87%BA/">优雅退出</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Kubernetes/">Kubernetes</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Pod/">Pod</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/preStop/">preStop</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E6%BB%9A%E5%8A%A8%E6%9B%B4%E6%96%B0/">滚动更新</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2026/12/15/python-oop-class-instance/"
+                  title="Python 面向对象第一关：类与实例"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">Python 面向对象第一关：类与实例</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E5%BB%BA%E7%AB%8B%E6%A8%A1%E5%9E%8B%EF%BC%9A%E9%9B%86%E7%BE%A4%E9%87%8C%E5%88%B0%E5%BA%95%E8%B0%81%E5%9C%A8%E5%B9%B2%E4%BB%80%E4%B9%88"><span class="nav-number">1.</span> <span class="nav-text">1. 先建立模型：集群里到底谁在干什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Pod-%E7%BB%88%E6%AD%A2%E7%9A%84%E5%AE%8C%E6%95%B4%E6%97%B6%E5%BA%8F"><span class="nav-number">2.</span> <span class="nav-text">2. Pod 终止的完整时序</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-preStop-%E4%B8%8E-terminationGracePeriodSeconds"><span class="nav-number">3.</span> <span class="nav-text">3. preStop 与 terminationGracePeriodSeconds</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E8%AF%AD%E4%B9%89%E8%BE%B9%E7%95%8C"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 语义边界</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 两种写法</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E4%B8%BA%E4%BB%80%E4%B9%88-sleep-5-%E8%83%BD%E8%A7%A3%E5%86%B3%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BB%A5%E5%8F%8A%E5%AE%83%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%A4%9F%E5%A5%BD%E4%BA%86"><span class="nav-number">3.3.</span> <span class="nav-text">3.3 为什么 sleep 5 能解决问题，以及它已经不够好了</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%BA%94%E7%94%A8%E4%BE%A7%E8%A6%81%E9%85%8D%E5%90%88%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B"><span class="nav-number">4.</span> <span class="nav-text">4. 应用侧要配合的三件事</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-Go-%E6%9C%8D%E5%8A%A1%E6%A0%87%E5%87%86%E5%86%99%E6%B3%95"><span class="nav-number">4.1.</span> <span class="nav-text">4.1 Go 服务标准写法</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-PID-1-%E5%BF%85%E9%A1%BB%E8%83%BD%E6%94%B6%E5%88%B0%E4%BF%A1%E5%8F%B7"><span class="nav-number">4.2.</span> <span class="nav-text">4.2 PID 1 必须能收到信号</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E5%81%9C%E6%AD%A2%E4%BF%A1%E5%8F%B7%E4%B8%8D%E4%B8%80%E5%AE%9A%E6%98%AF-SIGTERM"><span class="nav-number">4.3.</span> <span class="nav-text">4.3 停止信号不一定是 SIGTERM</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%A0%B8%E5%BF%83%E9%85%8D%E7%BD%AE%E6%B8%85%E5%8D%95"><span class="nav-number">5.</span> <span class="nav-text">5. 核心配置清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E9%9B%B6%E4%B8%AD%E6%96%AD%E5%8F%91%E5%B8%83"><span class="nav-number">6.</span> <span class="nav-text">6. 零中断发布</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8E%92%E9%9A%9C%E8%B7%AF%E5%BE%84"><span class="nav-number">7.</span> <span class="nav-text">7. 排障路径</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E4%B8%8A%E6%89%8B%E5%AE%9E%E9%AA%8C"><span class="nav-number">8.</span> <span class="nav-text">8. 上手实验</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">9.</span> <span class="nav-text">9. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E5%BB%BA%E7%AB%8B%E6%A8%A1%E5%9E%8B%EF%BC%9A%E9%9B%86%E7%BE%A4%E9%87%8C%E5%88%B0%E5%BA%95%E8%B0%81%E5%9C%A8%E5%B9%B2%E4%BB%80%E4%B9%88"><span class="nav-number">1.</span> <span class="nav-text">1. 先建立模型：集群里到底谁在干什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Pod-%E7%BB%88%E6%AD%A2%E7%9A%84%E5%AE%8C%E6%95%B4%E6%97%B6%E5%BA%8F"><span class="nav-number">2.</span> <span class="nav-text">2. Pod 终止的完整时序</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-preStop-%E4%B8%8E-terminationGracePeriodSeconds"><span class="nav-number">3.</span> <span class="nav-text">3. preStop 与 terminationGracePeriodSeconds</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E8%AF%AD%E4%B9%89%E8%BE%B9%E7%95%8C"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 语义边界</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 两种写法</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E4%B8%BA%E4%BB%80%E4%B9%88-sleep-5-%E8%83%BD%E8%A7%A3%E5%86%B3%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BB%A5%E5%8F%8A%E5%AE%83%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%A4%9F%E5%A5%BD%E4%BA%86"><span class="nav-number">3.3.</span> <span class="nav-text">3.3 为什么 sleep 5 能解决问题，以及它已经不够好了</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%BA%94%E7%94%A8%E4%BE%A7%E8%A6%81%E9%85%8D%E5%90%88%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B"><span class="nav-number">4.</span> <span class="nav-text">4. 应用侧要配合的三件事</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-Go-%E6%9C%8D%E5%8A%A1%E6%A0%87%E5%87%86%E5%86%99%E6%B3%95"><span class="nav-number">4.1.</span> <span class="nav-text">4.1 Go 服务标准写法</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-PID-1-%E5%BF%85%E9%A1%BB%E8%83%BD%E6%94%B6%E5%88%B0%E4%BF%A1%E5%8F%B7"><span class="nav-number">4.2.</span> <span class="nav-text">4.2 PID 1 必须能收到信号</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E5%81%9C%E6%AD%A2%E4%BF%A1%E5%8F%B7%E4%B8%8D%E4%B8%80%E5%AE%9A%E6%98%AF-SIGTERM"><span class="nav-number">4.3.</span> <span class="nav-text">4.3 停止信号不一定是 SIGTERM</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%A0%B8%E5%BF%83%E9%85%8D%E7%BD%AE%E6%B8%85%E5%8D%95"><span class="nav-number">5.</span> <span class="nav-text">5. 核心配置清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E9%9B%B6%E4%B8%AD%E6%96%AD%E5%8F%91%E5%B8%83"><span class="nav-number">6.</span> <span class="nav-text">6. 零中断发布</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8E%92%E9%9A%9C%E8%B7%AF%E5%BE%84"><span class="nav-number">7.</span> <span class="nav-text">7. 排障路径</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E4%B8%8A%E6%89%8B%E5%AE%9E%E9%AA%8C"><span class="nav-number">8.</span> <span class="nav-text">8. 上手实验</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">9.</span> <span class="nav-text">9. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
