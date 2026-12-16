@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      Kubernetes 上手笔记：从零部署一个可访问的服务 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            Kubernetes 上手笔记：从零部署一个可访问的服务
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2026-12-16</span>
+      </span>
+
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Deployment/">Deployment</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Service/">Service</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Ingress/">Ingress</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%83%A8%E7%BD%B2/">部署</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>2.2k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>9 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>这篇文章用一条完整链路演示如何把一个容器化 Web 服务部署到 Kubernetes：构建镜像、编写 Deployment、通过 Service 暴露端口、用 Ingress 对外提供域名，并补齐配置、探针、资源限制与发布验证。目标不是背 YAML，而是理解每个对象解决了什么问题，以及线上部署时要检查哪些关键点。</p>
+<h2 id="1-一次部署先看全景"><a href="#1-一次部署先看全景" class="headerlink" title="1. 一次部署先看全景"></a>1. 一次部署先看全景</h2><p>部署一个 Web 服务至少要经过三个层次：控制面把期望状态下发到节点，工作负载把镜像启动成 Pod，网络对象把流量路由到 Pod。</p>
+<div class="mermaid">
+flowchart LR
+    DEV[开发者] -->|kubectl apply| API[kube-apiserver]
+    API --> DEPLOY[Deployment 控制器]
+    DEPLOY --> POD[Pod 组]
+    POD --> SVC[Service]
+    SVC --> INGRESS[Ingress]
+    INGRESS --> USER[用户]
+
+    USER -->|域名和路径| INGRESS
+    INGRESS -->|ClusterIP| SVC
+    SVC -->|selector 匹配后端| POD
+</div>
+
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>主要职责</th>
+<th>常见误区</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pod</td>
+<td>最小运行单元，包含一个或多个容器</td>
+<td>不建议直接长期单独运行，应交给 Deployment 管理</td>
+</tr>
+<tr>
+<td>Deployment</td>
+<td>声明副本数、镜像和滚动更新策略</td>
+<td><code>selector</code> 必须匹配 <code>template.metadata.labels</code></td>
+</tr>
+<tr>
+<td>ReplicaSet</td>
+<td>维持指定数量的 Pod 副本</td>
+<td>通常由 Deployment 自动创建，不需要手写</td>
+</tr>
+<tr>
+<td>Service</td>
+<td>为一组 Pod 提供稳定访问入口</td>
+<td><code>selector</code> 不匹配时，Service 会有但没有 Endpoint</td>
+</tr>
+<tr>
+<td>Ingress</td>
+<td>埗名和路径到 Service 的七层路由</td>
+<td>集群需要 Ingress Controller 执行配置</td>
+</tr>
+<tr>
+<td>ConfigMap &#x2F; Secret</td>
+<td>分离普通配置和敏感配置</td>
+<td>修改 ConfigMap 后，环境变量注入不会自动热更新</td>
+</tr>
+</tbody></table>
+<h2 id="2-准备一个可部署的镜像"><a href="#2-准备一个可部署的镜像" class="headerlink" title="2. 准备一个可部署的镜像"></a>2. 准备一个可部署的镜像</h2><p>下面以一个监听 <code>8080</code> 端口的 HTTP 服务为例。生产镜像应满足：普通用户运行、具备健康检查接口、支持优雅退出，并且不要把运行时配置写死在镜像里。</p>
+<figure class="highlight dockerfile"><table><tr><td class="code"><pre><span class="line"><span class="keyword">FROM</span> eclipse-temurin:<span class="number">21</span>-jre-alpine</span><br><span class="line"></span><br><span class="line"><span class="keyword">WORKDIR</span><span class="language-bash"> /app</span></span><br><span class="line"><span class="keyword">COPY</span><span class="language-bash"> app.jar /app/app.jar</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">EXPOSE</span> <span class="number">8080</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">ENTRYPOINT</span><span class="language-bash"> [<span class="string">&quot;java&quot;</span>, <span class="string">&quot;-jar&quot;</span>, <span class="string">&quot;/app/app.jar&quot;</span>]</span></span><br></pre></td></tr></table></figure>
+
+<p>更推荐使用多阶段构建，把编译产物与构建工具隔离：</p>
+<figure class="highlight dockerfile"><table><tr><td class="code"><pre><span class="line"><span class="keyword">FROM</span> maven:<span class="number">3.9</span>-eclipse-temurin-<span class="number">21</span> AS build</span><br><span class="line"><span class="keyword">WORKDIR</span><span class="language-bash"> /workspace</span></span><br><span class="line"><span class="keyword">COPY</span><span class="language-bash"> pom.xml .</span></span><br><span class="line"><span class="keyword">COPY</span><span class="language-bash"> src ./src</span></span><br><span class="line"><span class="keyword">RUN</span><span class="language-bash"> mvn -DskipTests package</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">FROM</span> eclipse-temurin:<span class="number">21</span>-jre-alpine</span><br><span class="line"><span class="keyword">RUN</span><span class="language-bash"> addgroup -S app &amp;&amp; adduser -S app -G app</span></span><br><span class="line"><span class="keyword">USER</span> app</span><br><span class="line"><span class="keyword">WORKDIR</span><span class="language-bash"> /app</span></span><br><span class="line"><span class="keyword">COPY</span><span class="language-bash"> --from=build --<span class="built_in">chown</span>=app:app /workspace/target/app.jar /app/app.jar</span></span><br><span class="line"><span class="keyword">EXPOSE</span> <span class="number">8080</span></span><br><span class="line"><span class="keyword">ENTRYPOINT</span><span class="language-bash"> [<span class="string">&quot;java&quot;</span>, <span class="string">&quot;-jar&quot;</span>, <span class="string">&quot;/app/app.jar&quot;</span>]</span></span><br></pre></td></tr></table></figure>
+
+<p>构建并推送镜像：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">docker build -t registry.example.com/orders:v1.0.0 .</span><br><span class="line">docker push registry.example.com/orders:v1.0.0</span><br></pre></td></tr></table></figure>
+
+<p>镜像标签建议用版本号或不可变摘要，不要在生产中长期使用 <code>latest</code>。更新版本时应先确认镜像已存在于集群节点可访问的镜像仓库。</p>
+<h2 id="3-编写-Namespace、ConfigMap-和-Secret"><a href="#3-编写-Namespace、ConfigMap-和-Secret" class="headerlink" title="3. 编写 Namespace、ConfigMap 和 Secret"></a>3. 编写 Namespace、ConfigMap 和 Secret</h2><p>生产环境不要把所有对象直接创建在 <code>default</code> 命名空间。先创建独立命名空间，再拆分普通配置和敏感配置：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Namespace</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">prod</span></span><br><span class="line"><span class="meta">---</span></span><br><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">ConfigMap</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-config</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">data:</span></span><br><span class="line">  <span class="attr">APP_PORT:</span> <span class="string">&quot;8080&quot;</span></span><br><span class="line">  <span class="attr">LOG_LEVEL:</span> <span class="string">&quot;info&quot;</span></span><br><span class="line">  <span class="attr">SPRING_PROFILES_ACTIVE:</span> <span class="string">&quot;prod&quot;</span></span><br><span class="line"><span class="meta">---</span></span><br><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Secret</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-secret</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">type:</span> <span class="string">Opaque</span></span><br><span class="line"><span class="attr">stringData:</span></span><br><span class="line">  <span class="attr">DB_PASSWORD:</span> <span class="string">&quot;replace-me&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>注意：<code>Secret</code> 只是 base64 编码，不等于强加密。生产环境通常还需要限制 RBAC、启用外部 Secret 管理器，并避免把真实密码提交到 Git。</p>
+<h2 id="4-编写-Deployment"><a href="#4-编写-Deployment" class="headerlink" title="4. 编写 Deployment"></a>4. 编写 Deployment</h2><p>Deployment 定义应用容器、副本数、探针、资源和优雅退出参数：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">apps/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Deployment</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line">  <span class="attr">labels:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">replicas:</span> <span class="number">3</span></span><br><span class="line">  <span class="attr">revisionHistoryLimit:</span> <span class="number">5</span></span><br><span class="line">  <span class="attr">progressDeadlineSeconds:</span> <span class="number">600</span></span><br><span class="line">  <span class="attr">strategy:</span></span><br><span class="line">    <span class="attr">type:</span> <span class="string">RollingUpdate</span></span><br><span class="line">    <span class="attr">rollingUpdate:</span></span><br><span class="line">      <span class="attr">maxSurge:</span> <span class="number">1</span></span><br><span class="line">      <span class="attr">maxUnavailable:</span> <span class="number">0</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">template:</span></span><br><span class="line">    <span class="attr">metadata:</span></span><br><span class="line">      <span class="attr">labels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">        <span class="attr">version:</span> <span class="string">v1.0.0</span></span><br><span class="line">    <span class="attr">spec:</span></span><br><span class="line">      <span class="attr">terminationGracePeriodSeconds:</span> <span class="number">40</span></span><br><span class="line">      <span class="attr">containers:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">          <span class="attr">image:</span> <span class="string">registry.example.com/orders:v1.0.0</span></span><br><span class="line">          <span class="attr">imagePullPolicy:</span> <span class="string">IfNotPresent</span></span><br><span class="line">          <span class="attr">ports:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">              <span class="attr">containerPort:</span> <span class="number">8080</span></span><br><span class="line">          <span class="attr">envFrom:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">configMapRef:</span></span><br><span class="line">                <span class="attr">name:</span> <span class="string">orders-config</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">secretRef:</span></span><br><span class="line">                <span class="attr">name:</span> <span class="string">orders-secret</span></span><br><span class="line">          <span class="attr">resources:</span></span><br><span class="line">            <span class="attr">requests:</span></span><br><span class="line">              <span class="attr">cpu:</span> <span class="string">200m</span></span><br><span class="line">              <span class="attr">memory:</span> <span class="string">256Mi</span></span><br><span class="line">            <span class="attr">limits:</span></span><br><span class="line">              <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span></span><br><span class="line">              <span class="attr">memory:</span> <span class="string">512Mi</span></span><br><span class="line">          <span class="attr">startupProbe:</span></span><br><span class="line">            <span class="attr">httpGet:</span></span><br><span class="line">              <span class="attr">path:</span> <span class="string">/healthz</span></span><br><span class="line">              <span class="attr">port:</span> <span class="string">http</span></span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">30</span></span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">2</span></span><br><span class="line">          <span class="attr">readinessProbe:</span></span><br><span class="line">            <span class="attr">httpGet:</span></span><br><span class="line">              <span class="attr">path:</span> <span class="string">/readyz</span></span><br><span class="line">              <span class="attr">port:</span> <span class="string">http</span></span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">5</span></span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">2</span></span><br><span class="line">          <span class="attr">livenessProbe:</span></span><br><span class="line">            <span class="attr">httpGet:</span></span><br><span class="line">              <span class="attr">path:</span> <span class="string">/healthz</span></span><br><span class="line">              <span class="attr">port:</span> <span class="string">http</span></span><br><span class="line">            <span class="attr">periodSeconds:</span> <span class="number">10</span></span><br><span class="line">            <span class="attr">failureThreshold:</span> <span class="number">3</span></span><br><span class="line">          <span class="attr">lifecycle:</span></span><br><span class="line">            <span class="attr">preStop:</span></span><br><span class="line">              <span class="attr">exec:</span></span><br><span class="line">                <span class="attr">command:</span> [<span class="string">&quot;/bin/sh&quot;</span>, <span class="string">&quot;-c&quot;</span>, <span class="string">&quot;sleep 5&quot;</span>]</span><br><span class="line">      <span class="attr">imagePullSecrets:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">regcred</span></span><br></pre></td></tr></table></figure>
+
+<p>三种探针的职责不同：</p>
+<ul>
+<li><code>startupProbe</code>：应用启动阶段未完成时，不执行 liveness 和 readiness。</li>
+<li><code>readinessProbe</code>：失败只让 Pod 从 Service 后端摘除，不会重启容器。</li>
+<li><code>livenessProbe</code>：失败会重启容器，阈值过低会把偶发依赖抖动放大成重启风暴。</li>
+</ul>
+<p>当应用启动正常后，<code>kubectl get pod</code> 应看到 <code>READY=1/1</code>；否则先看事件和日志，不要盲目重启。</p>
+<h2 id="5-用-Service-暴露-Pod"><a href="#5-用-Service-暴露-Pod" class="headerlink" title="5. 用 Service 暴露 Pod"></a>5. 用 Service 暴露 Pod</h2><p>Deployment 生成的 Pod IP 会随重建变化，因此需要 Service 提供稳定入口：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">ClusterIP</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">80</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="string">http</span></span><br></pre></td></tr></table></figure>
+
+<p>这里有两个容易混淆的端口：</p>
+<ul>
+<li><code>port: 80</code>：Service 的集群访问端口。</li>
+<li><code>targetPort: http</code>：转发到 Pod 的命名端口，也就是容器中的 <code>8080</code>。</li>
+</ul>
+<p>在集群内，可以直接通过稳定名称访问：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">http://orders.prod.svc.cluster.local</span><br></pre></td></tr></table></figure>
+
+<p>同一命名空间内也可以简写为 <code>http://orders</code>。<code>ClusterIP</code> 默认只能从集群内部访问，NodePort 和 LoadBalancer 适合特定场景，但公有云中会产生额外费用。</p>
+<h2 id="6-用-Ingress-暴露域名"><a href="#6-用-Ingress-暴露域名" class="headerlink" title="6. 用 Ingress 暴露域名"></a>6. 用 Ingress 暴露域名</h2><p>如果要通过域名和 HTTP 路由访问，需要集群中已安装 Ingress Controller，例如 NGINX Ingress Controller：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">networking.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Ingress</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">ingressClassName:</span> <span class="string">nginx</span></span><br><span class="line">  <span class="attr">rules:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">host:</span> <span class="string">orders.example.com</span></span><br><span class="line">      <span class="attr">http:</span></span><br><span class="line">        <span class="attr">paths:</span></span><br><span class="line">          <span class="bullet">-</span> <span class="attr">path:</span> <span class="string">/</span></span><br><span class="line">            <span class="attr">pathType:</span> <span class="string">Prefix</span></span><br><span class="line">            <span class="attr">backend:</span></span><br><span class="line">              <span class="attr">service:</span></span><br><span class="line">                <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">                <span class="attr">port:</span></span><br><span class="line">                  <span class="attr">number:</span> <span class="number">80</span></span><br><span class="line">  <span class="attr">tls:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">hosts:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="string">orders.example.com</span></span><br><span class="line">      <span class="attr">secretName:</span> <span class="string">orders-tls</span></span><br></pre></td></tr></table></figure>
+
+<p>Ingress 负责域名和路径转发，Service 负责选后端，Deployment 负责维护 Pod。三个对象缺一不可，并且域名需要先解析到 Ingress Controller 的对外地址或负载均衡器。</p>
+<h2 id="7-一次完整的申请与发布流程"><a href="#7-一次完整的申请与发布流程" class="headerlink" title="7. 一次完整的申请与发布流程"></a>7. 一次完整的申请与发布流程</h2><p>按顺序创建所有对象：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl apply -f namespace.yaml</span><br><span class="line">kubectl apply -f configmap-secret.yaml</span><br><span class="line">kubectl apply -f deployment.yaml</span><br><span class="line">kubectl apply -f service.yaml</span><br><span class="line">kubectl apply -f ingress.yaml</span><br><span class="line"></span><br><span class="line">kubectl -n prod get pod,deploy,svc,ingress</span><br><span class="line">kubectl -n prod rollout status deployment/orders --<span class="built_in">timeout</span>=10m</span><br></pre></td></tr></table></figure>
+
+<p>发布新镜像时，推荐只更新镜像，不手改 Deployment 副本：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl -n prod <span class="built_in">set</span> image deployment/orders orders=registry.example.com/orders:v1.1.0</span><br><span class="line">kubectl -n prod rollout status deployment/orders --<span class="built_in">timeout</span>=10m</span><br></pre></td></tr></table></figure>
+
+<p>回滚到上一版本：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl -n prod rollout undo deployment/orders</span><br><span class="line">kubectl -n prod rollout <span class="built_in">history</span> deployment/orders</span><br></pre></td></tr></table></figure>
+
+<p>回滚前先确认错误发生在镜像、配置还是数据库兼容性；单纯回滚应用，未回滚的数据表变更仍可能出问题。</p>
+<h2 id="8-发布前必须核查的清单"><a href="#8-发布前必须核查的清单" class="headerlink" title="8. 发布前必须核查的清单"></a>8. 发布前必须核查的清单</h2><h3 id="8-1-YAML-是否能被控制面接受"><a href="#8-1-YAML-是否能被控制面接受" class="headerlink" title="8.1 YAML 是否能被控制面接受"></a>8.1 YAML 是否能被控制面接受</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl apply --dry-run=client -f deployment.yaml</span><br><span class="line">kubectl apply --dry-run=server -f deployment.yaml</span><br></pre></td></tr></table></figure>
+
+<p><code>dry-run=server</code> 能更接近真实创建，但仍以集群支持的 API 字段为准。</p>
+<h3 id="8-2-Pod-是否真的-Ready"><a href="#8-2-Pod-是否真的-Ready" class="headerlink" title="8.2 Pod 是否真的 Ready"></a>8.2 Pod 是否真的 Ready</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl -n prod get pod -o wide</span><br><span class="line">kubectl -n prod describe pod &lt;pod-name&gt;</span><br></pre></td></tr></table></figure>
+
+<p>重点看：<code>Events</code>、容器状态、<code>READY</code>、镜像拉取和探针失败原因。</p>
+<h3 id="8-3-Service-是否有后端地址"><a href="#8-3-Service-是否有后端地址" class="headerlink" title="8.3 Service 是否有后端地址"></a>8.3 Service 是否有后端地址</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl -n prod get endpointslice -l kubernetes.io/service-name=orders</span><br><span class="line">kubectl -n prod get endpoints orders</span><br><span class="line">kubectl -n prod run debug --<span class="built_in">rm</span> -it --image=curlimages/curl -- \</span><br><span class="line">  curl -sS http://orders/healthz</span><br></pre></td></tr></table></figure>
+
+<p>如果 EndpointSlice 为空，优先检查：</p>
+<ul>
+<li>Deployment 中的 <code>labels</code> 是否与 Service 的 <code>selector</code> 一致。</li>
+<li>Pod 是否处于 Ready 状态。</li>
+<li><code>targetPort</code> 是否真的监听在容器中。</li>
+</ul>
+<h3 id="8-4-网络是否能从入口到达服务"><a href="#8-4-网络是否能从入口到达服务" class="headerlink" title="8.4 网络是否能从入口到达服务"></a>8.4 网络是否能从入口到达服务</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl -n prod get ingress orders</span><br><span class="line">kubectl -n prod describe ingress orders</span><br><span class="line">curl -Iv https://orders.example.com/healthz</span><br></pre></td></tr></table></figure>
+
+<p>若集群内可以访问 Service、集群外却不通，应继续检查：DNS、Ingress Controller、负载均衡器地址、证书和 NetworkPolicy。</p>
+<h2 id="9-常见故障速查"><a href="#9-常见故障速查" class="headerlink" title="9. 常见故障速查"></a>9. 常见故障速查</h2><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>常见原因</th>
+<th>首选检查</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Pending</code></td>
+<td>资源不足、节点选择不匹配、PVC 未绑定</td>
+<td><code>kubectl describe pod</code> 查看 Scheduling Events</td>
+</tr>
+<tr>
+<td><code>ImagePullBackOff</code></td>
+<td>镜像不存在、tag 错误、私有仓库凭证缺失</td>
+<td>镜像名、<code>imagePullSecrets</code>、节点出网</td>
+</tr>
+<tr>
+<td><code>CrashLoopBackOff</code></td>
+<td>启动失败、配置缺失、内存不足</td>
+<td><code>kubectl logs --previous</code> 和退出状态</td>
+</tr>
+<tr>
+<td><code>0/1 Ready</code></td>
+<td>readiness 或 startup probe 失败</td>
+<td><code>describe pod</code> 和探针接口日志</td>
+</tr>
+<tr>
+<td>Service 无响应</td>
+<td>selector 不匹配或 Pod 未 Ready</td>
+<td>EndpointSlice 和网络策略</td>
+</tr>
+<tr>
+<td>发布卡住</td>
+<td>新 Pod 无法 Ready 或 Probe 太慢</td>
+<td><code>rollout status</code>、Deployment Events</td>
+</tr>
+<tr>
+<td>502 偶发</td>
+<td>终止期移除传播慢、应用未处理 SIGTERM</td>
+<td>preStop、宽限期、应用关闭逻辑</td>
+</tr>
+</tbody></table>
+<h2 id="10-部署标准的最小闭环"><a href="#10-部署标准的最小闭环" class="headerlink" title="10. 部署标准的最小闭环"></a>10. 部署标准的最小闭环</h2><p>如果第一次部署，先记住一个稳定的最小闭环：</p>
+<ol>
+<li>镜像能独立启动，并提供 <code>/healthz</code> 和 <code>/readyz</code>。</li>
+<li>Deployment 至少设置资源 <code>requests</code>、<code>limits</code> 和三种探针。</li>
+<li>Service 的 <code>selector</code> 与 Pod labels 精确匹配。</li>
+<li>Ingress 使用正确的 Service 名称与端口。</li>
+<li>发布后用 <code>rollout status</code> 确认完成。</li>
+<li>用入口地址做真实健康检查，而不只看 Pod 状态。</li>
+<li>保留上一版本镜像并验证回滚命令可用。</li>
+</ol>
+<p>部署不是把 YAML 执行一次，而是让镜像、配置、探针、网络、存储和回滚机制共同形成可重复、可观测、可恢复的发布流程。</p>
+<h2 id="11-参考文档"><a href="#11-参考文档" class="headerlink" title="11. 参考文档"></a>11. 参考文档</h2><ul>
+<li>Kubernetes 官方文档：Deployments — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" >https://kubernetes.io/docs/concepts/workloads/controllers/deployment/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Pods — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/pods/" >https://kubernetes.io/docs/concepts/workloads/pods/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Services — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/service/" >https://kubernetes.io/docs/concepts/services-networking/service/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Ingress — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/ingress/" >https://kubernetes.io/docs/concepts/services-networking/ingress/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：ConfigMaps — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/configmap/" >https://kubernetes.io/docs/concepts/configuration/configmap/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Secrets — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/secret/" >https://kubernetes.io/docs/concepts/configuration/secret/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Liveness, Readiness and Startup Probes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/" >https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Resource Management for Pods and Containers — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" >https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/<i class="fas fa-external-link-alt"></i></a></li>
+</ul>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Kubernetes/">Kubernetes</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Deployment/">Deployment</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Service/">Service</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Ingress/">Ingress</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E9%83%A8%E7%BD%B2/">部署</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2026/12/16/k8s-pod-graceful-termination-core-config/"
+                  title="Kubernetes 上手笔记：Pod 优雅退出、核心配置与故障排查"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：Pod 优雅退出、核心配置与故障排查</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%80%E6%AC%A1%E9%83%A8%E7%BD%B2%E5%85%88%E7%9C%8B%E5%85%A8%E6%99%AF"><span class="nav-number">1.</span> <span class="nav-text">1. 一次部署先看全景</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%87%86%E5%A4%87%E4%B8%80%E4%B8%AA%E5%8F%AF%E9%83%A8%E7%BD%B2%E7%9A%84%E9%95%9C%E5%83%8F"><span class="nav-number">2.</span> <span class="nav-text">2. 准备一个可部署的镜像</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E7%BC%96%E5%86%99-Namespace%E3%80%81ConfigMap-%E5%92%8C-Secret"><span class="nav-number">3.</span> <span class="nav-text">3. 编写 Namespace、ConfigMap 和 Secret</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E7%BC%96%E5%86%99-Deployment"><span class="nav-number">4.</span> <span class="nav-text">4. 编写 Deployment</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%94%A8-Service-%E6%9A%B4%E9%9C%B2-Pod"><span class="nav-number">5.</span> <span class="nav-text">5. 用 Service 暴露 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%94%A8-Ingress-%E6%9A%B4%E9%9C%B2%E5%9F%9F%E5%90%8D"><span class="nav-number">6.</span> <span class="nav-text">6. 用 Ingress 暴露域名</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E4%B8%80%E6%AC%A1%E5%AE%8C%E6%95%B4%E7%9A%84%E7%94%B3%E8%AF%B7%E4%B8%8E%E5%8F%91%E5%B8%83%E6%B5%81%E7%A8%8B"><span class="nav-number">7.</span> <span class="nav-text">7. 一次完整的申请与发布流程</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%91%E5%B8%83%E5%89%8D%E5%BF%85%E9%A1%BB%E6%A0%B8%E6%9F%A5%E7%9A%84%E6%B8%85%E5%8D%95"><span class="nav-number">8.</span> <span class="nav-text">8. 发布前必须核查的清单</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-YAML-%E6%98%AF%E5%90%A6%E8%83%BD%E8%A2%AB%E6%8E%A7%E5%88%B6%E9%9D%A2%E6%8E%A5%E5%8F%97"><span class="nav-number">8.1.</span> <span class="nav-text">8.1 YAML 是否能被控制面接受</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-Pod-%E6%98%AF%E5%90%A6%E7%9C%9F%E7%9A%84-Ready"><span class="nav-number">8.2.</span> <span class="nav-text">8.2 Pod 是否真的 Ready</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-Service-%E6%98%AF%E5%90%A6%E6%9C%89%E5%90%8E%E7%AB%AF%E5%9C%B0%E5%9D%80"><span class="nav-number">8.3.</span> <span class="nav-text">8.3 Service 是否有后端地址</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E7%BD%91%E7%BB%9C%E6%98%AF%E5%90%A6%E8%83%BD%E4%BB%8E%E5%85%A5%E5%8F%A3%E5%88%B0%E8%BE%BE%E6%9C%8D%E5%8A%A1"><span class="nav-number">8.4.</span> <span class="nav-text">8.4 网络是否能从入口到达服务</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%B8%B8%E8%A7%81%E6%95%85%E9%9A%9C%E9%80%9F%E6%9F%A5"><span class="nav-number">9.</span> <span class="nav-text">9. 常见故障速查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E9%83%A8%E7%BD%B2%E6%A0%87%E5%87%86%E7%9A%84%E6%9C%80%E5%B0%8F%E9%97%AD%E7%8E%AF"><span class="nav-number">10.</span> <span class="nav-text">10. 部署标准的最小闭环</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#11-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">11.</span> <span class="nav-text">11. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%80%E6%AC%A1%E9%83%A8%E7%BD%B2%E5%85%88%E7%9C%8B%E5%85%A8%E6%99%AF"><span class="nav-number">1.</span> <span class="nav-text">1. 一次部署先看全景</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%87%86%E5%A4%87%E4%B8%80%E4%B8%AA%E5%8F%AF%E9%83%A8%E7%BD%B2%E7%9A%84%E9%95%9C%E5%83%8F"><span class="nav-number">2.</span> <span class="nav-text">2. 准备一个可部署的镜像</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E7%BC%96%E5%86%99-Namespace%E3%80%81ConfigMap-%E5%92%8C-Secret"><span class="nav-number">3.</span> <span class="nav-text">3. 编写 Namespace、ConfigMap 和 Secret</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E7%BC%96%E5%86%99-Deployment"><span class="nav-number">4.</span> <span class="nav-text">4. 编写 Deployment</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%94%A8-Service-%E6%9A%B4%E9%9C%B2-Pod"><span class="nav-number">5.</span> <span class="nav-text">5. 用 Service 暴露 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%94%A8-Ingress-%E6%9A%B4%E9%9C%B2%E5%9F%9F%E5%90%8D"><span class="nav-number">6.</span> <span class="nav-text">6. 用 Ingress 暴露域名</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E4%B8%80%E6%AC%A1%E5%AE%8C%E6%95%B4%E7%9A%84%E7%94%B3%E8%AF%B7%E4%B8%8E%E5%8F%91%E5%B8%83%E6%B5%81%E7%A8%8B"><span class="nav-number">7.</span> <span class="nav-text">7. 一次完整的申请与发布流程</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%91%E5%B8%83%E5%89%8D%E5%BF%85%E9%A1%BB%E6%A0%B8%E6%9F%A5%E7%9A%84%E6%B8%85%E5%8D%95"><span class="nav-number">8.</span> <span class="nav-text">8. 发布前必须核查的清单</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-YAML-%E6%98%AF%E5%90%A6%E8%83%BD%E8%A2%AB%E6%8E%A7%E5%88%B6%E9%9D%A2%E6%8E%A5%E5%8F%97"><span class="nav-number">8.1.</span> <span class="nav-text">8.1 YAML 是否能被控制面接受</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-Pod-%E6%98%AF%E5%90%A6%E7%9C%9F%E7%9A%84-Ready"><span class="nav-number">8.2.</span> <span class="nav-text">8.2 Pod 是否真的 Ready</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-Service-%E6%98%AF%E5%90%A6%E6%9C%89%E5%90%8E%E7%AB%AF%E5%9C%B0%E5%9D%80"><span class="nav-number">8.3.</span> <span class="nav-text">8.3 Service 是否有后端地址</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E7%BD%91%E7%BB%9C%E6%98%AF%E5%90%A6%E8%83%BD%E4%BB%8E%E5%85%A5%E5%8F%A3%E5%88%B0%E8%BE%BE%E6%9C%8D%E5%8A%A1"><span class="nav-number">8.4.</span> <span class="nav-text">8.4 网络是否能从入口到达服务</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%B8%B8%E8%A7%81%E6%95%85%E9%9A%9C%E9%80%9F%E6%9F%A5"><span class="nav-number">9.</span> <span class="nav-text">9. 常见故障速查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E9%83%A8%E7%BD%B2%E6%A0%87%E5%87%86%E7%9A%84%E6%9C%80%E5%B0%8F%E9%97%AD%E7%8E%AF"><span class="nav-number">10.</span> <span class="nav-text">10. 部署标准的最小闭环</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#11-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">11.</span> <span class="nav-text">11. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
