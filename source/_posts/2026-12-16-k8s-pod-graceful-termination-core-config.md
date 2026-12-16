@@ -11,11 +11,31 @@ tags:
   - 滚动更新
 ---
 
-这篇文章要解决一个很具体的问题：服务上了 K8s 之后，每次发布或缩容都会零星冒出 502，而排查时发现应用日志里根本没有「收到关闭信号」的记录。根因通常落在两处——`preStop` 钩子和 `terminationGracePeriodSeconds`（注意不是 terminateGracefulStopSeconds）。下面从这两个点展开，再补齐日常配置、发布策略和排障路径，形成一条能直接用于上手的链路。
+这篇文章要解决一个很具体的问题：服务上了 K8s 之后，每次发布或缩容都会零星冒出 502，而排查时发现应用日志里根本没有「收到关闭信号」的记录。根因通常落在两处——`preStop` 钩子和 `terminationGracePeriodSeconds`。下面从这两个点展开，再补齐日常配置、发布策略和排障路径，形成一条能直接用于上手的链路。
 
 ## 1. 先建立模型：集群里到底谁在干什么
 
 看终止流程之前必须先知道是哪些组件在配合，否则时序图只是背下来。
+
+```mermaid
+sequenceDiagram
+    participant U as 用户/Deployment
+    participant API as kube-apiserver
+    participant CM as kube-controller-manager
+    participant S as kube-scheduler
+    participant K as kubelet
+    participant C as containerd
+
+    U->>API: 创建或更新 Deployment
+    API->>CM: watch 到期望状态变化
+    CM->>API: 创建/更新 Pod 与 EndpointSlice 状态
+    API->>S: 通知待调度 Pod
+    S->>API: 绑定 Pod 到目标节点
+    API->>K: watch 到该节点的新 Pod
+    K->>C: 拉取镜像并启动容器
+    C-->>K: 返回容器运行状态
+    K->>API: 更新 Pod 状态与容器状态
+```
 
 | 组件 | 所在位置 | 职责 |
 |---|---|---|
