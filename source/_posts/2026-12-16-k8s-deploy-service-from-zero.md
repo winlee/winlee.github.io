@@ -1,5 +1,5 @@
 ---
-title: Kubernetes 上手笔记：从零部署一个可访问的服务
+title: Kubernetes 上手笔记：从零部署一个 Go 服务
 date: 2026-12-16
 categories:
   - k8s
@@ -8,10 +8,11 @@ tags:
   - Deployment
   - Service
   - Ingress
+  - Go
   - 部署
 ---
 
-这篇文章用一条完整链路演示如何把一个容器化 Web 服务部署到 Kubernetes：构建镜像、编写 Deployment、通过 Service 暴露端口、用 Ingress 对外提供域名，并补齐配置、探针、资源限制与发布验证。目标不是背 YAML，而是理解每个对象解决了什么问题，以及线上部署时要检查哪些关键点。
+这篇文章用一条完整链路演示如何把一个容器化 Go Web 服务部署到 Kubernetes：构建镜像、编写 Deployment、通过 Service 暴露端口、用 Ingress 对外提供域名，并补齐配置、探针、资源限制与发布验证。目标不是背 YAML，而是理解每个对象解决了什么问题，以及线上部署时要检查哪些关键点。
 
 ## 1. 一次部署先看全景
 
@@ -40,37 +41,80 @@ flowchart LR
 | Ingress | 埗名和路径到 Service 的七层路由 | 集群需要 Ingress Controller 执行配置 |
 | ConfigMap / Secret | 分离普通配置和敏感配置 | 修改 ConfigMap 后，环境变量注入不会自动热更新 |
 
-## 2. 准备一个可部署的镜像
+## 2. 准备一个 Go 服务镜像
 
-下面以一个监听 `8080` 端口的 HTTP 服务为例。生产镜像应满足：普通用户运行、具备健康检查接口、支持优雅退出，并且不要把运行时配置写死在镜像里。
+下面以一个监听 `8080` 端口的 Go HTTP 服务为例。示例提供首页、存活探针和就绪探针，并监听 `SIGTERM` 做优雅退出：
 
-```dockerfile
-FROM eclipse-temurin:21-jre-alpine
+```go
+package main
 
-WORKDIR /app
-COPY app.jar /app/app.jar
+import (
+    "context"
+    "log"
+    "net/http"
+    "os/signal"
+    "syscall"
+    "time"
+)
 
-EXPOSE 8080
+func main() {
+    mux := http.NewServeMux()
+    mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+        w.WriteHeader(http.StatusOK)
+        _, _ = w.Write([]byte("Hello from Go on Kubernetes\n"))
+    })
+    mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+        w.WriteHeader(http.StatusOK)
+    })
+    mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+        w.WriteHeader(http.StatusOK)
+    })
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+    server := &http.Server{Addr: ":8080", Handler: mux}
+    go func() {
+        log.Printf("server listening on %s", server.Addr)
+        if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+            log.Fatal(err)
+        }
+    }()
+
+    ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+    defer stop()
+    <-ctx.Done()
+
+    shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+    defer cancel()
+    if err := server.Shutdown(shutdownCtx); err != nil {
+        log.Printf("graceful shutdown failed: %v", err)
+    }
+}
 ```
 
-更推荐使用多阶段构建，把编译产物与构建工具隔离：
+生产镜像使用多阶段构建，把 Go 编译环境和运行镜像分开：
 
 ```dockerfile
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /workspace
-COPY pom.xml .
-COPY src ./src
-RUN mvn -DskipTests package
+FROM golang:1.24-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+COPY main.go ./
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /app/server .
 
-FROM eclipse-temurin:21-jre-alpine
+FROM alpine:3.21
 RUN addgroup -S app && adduser -S app -G app
+COPY --from=build --chown=app:app /app/server /app/server
 USER app
 WORKDIR /app
-COPY --from=build --chown=app:app /workspace/target/app.jar /app/app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/app/server"]
+```
+
+示例中的 `go.mod` 最简单只需要模块声明：
+
+```text
+module example/orders
+
+go 1.24
 ```
 
 构建并推送镜像：
@@ -80,7 +124,7 @@ docker build -t registry.example.com/orders:v1.0.0 .
 docker push registry.example.com/orders:v1.0.0
 ```
 
-镜像标签建议用版本号或不可变摘要，不要在生产中长期使用 `latest`。更新版本时应先确认镜像已存在于集群节点可访问的镜像仓库。
+镜像标签建议用版本号或不可变摘要，不要在生产中长期使用 `latest`。因为容器入口是二进制本身，Go 服务会直接作为 PID 1 收到 Kubernetes 发出的 `SIGTERM`。
 
 ## 3. 编写 Namespace、ConfigMap 和 Secret
 
@@ -100,7 +144,7 @@ metadata:
 data:
   APP_PORT: "8080"
   LOG_LEVEL: "info"
-  SPRING_PROFILES_ACTIVE: "prod"
+  APP_ENV: "prod"
 ---
 apiVersion: v1
 kind: Secret
