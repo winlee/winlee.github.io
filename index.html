@@ -330,6 +330,498 @@
           
           
             <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-hpa-auto-scaling/">
+                Kubernetes 上手笔记：HPA 自动扩缩容
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲 HPA：根据指标调整 Deployment 副本数，以及如何避免自动扩缩容配置失效或震荡。
+1. HPA 做什么HPA 根据指标周期性计算期望副本数，不负责启动节点。需要 Cluster Autoscaler 时，它负责在 Pod 因资...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/HPA/">HPA</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/metrics-server/">metrics-server</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E8%87%AA%E5%8A%A8%E6%89%A9%E7%BC%A9%E5%AE%B9/">自动扩缩容</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-hpa-auto-scaling/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-network-service-coredns/">
+                Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲 Kubernetes 集群内网络中的一条核心链路：客户端如何解析 Service 名称，以及流量如何找到 Pod。
+1. 为什么不能直接访问 Pod IPPod IP 会随着重建变化。Deployment 生成的多个副本需要一个稳定入口...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Service/">Service</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/EndpointSlice/">EndpointSlice</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/CoreDNS/">CoreDNS</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%BD%91%E7%BB%9C/">网络</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-network-service-coredns/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-networkpolicy-access-control/">
+                Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲 Kubernetes 网络隔离：NetworkPolicy 如何限制哪些 Pod、命名空间和端口可以互相访问。
+1. 默认状态NetworkPolicy 不隔离流量；只有策略选择到目标 Pod 后，策略才开始限制流量。集群还必须使用支持...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/NetworkPolicy/">NetworkPolicy</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/CNI/">CNI</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/">网络安全</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-networkpolicy-access-control/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-pod-scheduling-and-affinity/">
+                Kubernetes 上手笔记：Pod 调度与亲和性
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲一个问题：为什么 Pod 会落在某台节点，以及如何让调度结果符合资源、可用区和业务隔离要求。
+1. 调度发生在谁身上调度器只负责把尚未绑定的 Pod 绑定到节点，不负责启动容器。节点上的 kubelet 收到绑定结果后，再拉取镜像并管理容...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Pod/">Pod</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E8%B0%83%E5%BA%A6/">调度</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/affinity/">affinity</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%B1%A1%E7%82%B9%E5%AE%B9%E5%BF%8D%E5%BA%A6/">污点容忍度</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-pod-scheduling-and-affinity/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-pv-pvc-storage/">
+                Kubernetes 上手笔记：PV、PVC 与有状态存储
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲 Kubernetes 存储：PV、PVC、StorageClass 如何把底层卷交给 Pod 使用，以及有状态工作负载需要注意什么。
+1. 容器为什么需要持久卷容器重建会丢失容器文件系统中的数据。Deployment 和 Statefu...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/PVC/">PVC</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/PV/">PV</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/StorageClass/">StorageClass</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AD%98%E5%82%A8/">存储</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-pv-pvc-storage/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
+              <a href="/2026/12/17/k8s-rbac-serviceaccount/">
+                Kubernetes 上手笔记：ServiceAccount 与 RBAC
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              这篇文章只讲 Kubernetes 身份与权限：Pod 以什么身份访问 API，以及如何通过 RBAC 限制最小权限。
+1. 用户和工作负载身份集群区分两类身份：
+
+人或外部系统通过用户、证书或云平台身份访问 API。
+Pod 使用 ServiceA...
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Thu Dec 17 2026 00:00:00 GMT+0800"
+        >2026-12-17 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/k8s/">k8s</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/RBAC/">RBAC</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/ServiceAccount/">ServiceAccount</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AE%89%E5%85%A8/">安全</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2026/12/17/k8s-rbac-serviceaccount/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
               <a href="/2026/12/16/k8s-deploy-service-from-zero/">
                 Kubernetes 上手笔记：从零部署一个 Go 服务
               </a>
@@ -644,473 +1136,6 @@
 
   
     <a class="home-read-more" href="/2026/12/01/ai-code-sandbox-gvisor-go/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2026/11/30/tesla-tree-longest-alternating-path/">
-                特斯拉笔试：树上最长交替颜色路径
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              <p>在特斯拉（Tesla）的技术笔试中，树结构上的最长路径与动态规划问题是一类高频考查题目。本文深入剖析一道极具代表性的真题——<strong>树上最长交替颜色路径（Longest Alternating Color Path in Tree）</strong>。题目要求在无向树中寻找一条相邻顶点字符互不相同的简单路径，并求出该路径所包含的最多顶点数。</p>
-<p>本文将从题意建模、连通分量剪枝视角出发，推导出通用的树形动态规划（Tree DP）状态转移方程，并提供完整的 Go 和 Python 逐行注释解法，同时嵌入可视化交互动画，帮助大家吃透此类树上路径与直径问题的解题范式。</p>
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Mon Nov 30 2026 00:00:00 GMT+0800"
-        >2026-11-30 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/%E9%9D%A2%E8%AF%95%E9%A2%98/">面试题</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%9D%A2%E8%AF%95%E9%A2%98/">面试题</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Tesla/">Tesla</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%A0%91%E5%BD%A2DP/">树形DP</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%AE%97%E6%B3%95/">算法</a></li>
-            
-          
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2026/11/30/tesla-tree-longest-alternating-path/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2023/01/03/go-slice-and-array/">
-                Go 的 Slice 与数组
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              数组和切片看起来都像“一串同类型元素”，但 Go 把它们设计成了两种完全不同的东西：数组是值类型，长度属于类型的一部分；切片是一个描述底层数组片段的引用式结构，长度可变。混淆这两者，是很多越界、意外共享和内存占用问题的来源。
-本文先对比两者的语义，再...
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Tue Jan 03 2023 00:00:00 GMT+0800"
-        >2023-01-03 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/go/">go</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Slice/">Slice</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%95%B0%E7%BB%84/">数组</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2023/01/03/go-slice-and-array/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2022/12/15/go-map-%E5%B9%B6%E5%8F%91%E6%94%AF%E6%8C%81%E6%BC%94%E8%BF%9B/">
-                Go 的数据结构 Map 以及并发支持演进
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              1. Map 是什么Go 内建 map 是按键索引的无序集合。每个键对应至多一个值：
-scores := map[string]int&#123;    &quot;Go&quot;:     95,    &quot;Rust&quot;:   9...
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Thu Dec 15 2022 00:00:00 GMT+0800"
-        >2022-12-15 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/go/">go</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%B9%B6%E5%8F%91/">并发</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Map/">Map</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2022/12/15/go-map-%E5%B9%B6%E5%8F%91%E6%94%AF%E6%8C%81%E6%BC%94%E8%BF%9B/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2022/12/10/go-channel/">
-                Go 的数据结构 Channel
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              
-本文按 Go 语言规范解释 Channel 的可观察行为，并结合 Go 1.25.12 的运行时源码说明一种实现方式。运行时布局属于实现细节，不应作为应用程序依赖的 API。
-
-1. Channel 是什么Channel 是 Go 内建的并发通信机...
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Sat Dec 10 2022 00:00:00 GMT+0800"
-        >2022-12-10 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/go/">go</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Channel/">Channel</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%B9%B6%E5%8F%91/">并发</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2022/12/10/go-channel/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2022/11/06/go-graceful-shutdown/">
-                Go 的优雅退出实现与探讨
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              服务进程收到的终止信号通常来自人工 Ctrl+C、系统的 kill、容器编排平台或进程管理器。如果直接退出，正在处理的请求会被切断，缓冲中的数据、未提交的事务、未确认的消息都可能丢失。优雅退出要解决的问题是：停止接收新工作、处理完手头工作、按正确顺序...
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Sun Nov 06 2022 00:00:00 GMT+0800"
-        >2022-11-06 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/go/">go</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E4%BC%98%E9%9B%85%E9%80%80%E5%87%BA/">优雅退出</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/signal/">signal</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2022/11/06/go-graceful-shutdown/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
-  
-</div>
-
-        </div>
-      </li>
-    
-      <li class="home-post-item">
-
-        
-
-        <div class="home-post-item-bottom border-box">
-          
-          
-            <h3 class="home-post-title border-box">
-              <a href="/2022/11/02/go-defer-%E4%BD%BF%E7%94%A8%E4%B8%8E%E5%8E%9F%E7%90%86/">
-                Go 的 defer 使用与原理
-              </a>
-            </h3>
-          
-
-          <div class="home-post-content keep-markdown-body">
-            
-              defer 用于登记一个延迟调用：当前函数即将返回时执行它。它常用于释放资源、解锁和处理清理逻辑。理解调用时机、执行顺序和参数求值规则，可以避免很多隐蔽问题。
-1. defer 的介绍defer 后面必须是函数或方法调用。执行到 defer 语句时，...
-            
-          </div>
-
-          
-
-<div class="post-meta-info-container border-box home">
-  <div class="post-meta-info border-box">
-    
-      <span class="meta-info-item border-box">
-        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Wed Nov 02 2022 00:00:00 GMT+0800"
-        >2022-11-02 00:00:00</span>
-      </span>
-    
-
-    
-
-    
-      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
-        <ul class="post-category-ul">
-          
-              <li class="category-item"><a href="/categories/go/">go</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-      <span class="post-tag meta-info-item border-box">
-        <ul class="post-tag-ul">
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/defer/">defer</a></li>
-            
-          
-        </ul>
-      </span>
-    
-
-    
-    
-    
-    
-  </div>
-
-  
-    <a class="home-read-more" href="/2022/11/02/go-defer-%E4%BD%BF%E7%94%A8%E4%B8%8E%E5%8E%9F%E7%90%86/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
   
 </div>
 
