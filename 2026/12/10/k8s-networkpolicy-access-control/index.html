@@ -9,7 +9,7 @@
   
   <title>
     
-      Kubernetes 上手笔记：ServiceAccount 与 RBAC |
+      Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络 |
     
     Xing&#39;s Blog
   </title>
@@ -258,7 +258,7 @@
       <div class="post-content-bottom border-box">
         
           <div class="post-title">
-            Kubernetes 上手笔记：ServiceAccount 与 RBAC
+            Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络
           </div>
         
 
@@ -280,13 +280,13 @@
     
       <span class="meta-info-item post-create-date">
         <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
-        <span class="datetime">2026-12-13</span>
+        <span class="datetime">2026-12-10</span>
       </span>
 
       
         <span class="meta-info-item post-update-date">
           <i class="icon fa-solid fa-file-pen"></i>&nbsp;
-          <span class="datetime" data-updated="Sun Dec 13 2026 00:00:00 GMT+0800">2026-12-13</span>
+          <span class="datetime" data-updated="Thu Dec 10 2026 00:00:00 GMT+0800">2026-12-10</span>
         </span>
       
     
@@ -309,13 +309,13 @@
               <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/RBAC/">RBAC</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/NetworkPolicy/">NetworkPolicy</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/ServiceAccount/">ServiceAccount</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/CNI/">CNI</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AE%89%E5%85%A8/">安全</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/">网络安全</a></li>
             
           
         </ul>
@@ -325,7 +325,7 @@
     
     
       <span class="meta-info-item post-word-count">
-        <i class="icon fas fa-file-word"></i>&nbsp;<span>498 字</span>
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>532 字</span>
       </span>
     
     
@@ -348,52 +348,44 @@
           
 
           
-            <p>这篇文章只讲 Kubernetes 身份与权限：Pod 以什么身份访问 API，以及如何通过 RBAC 限制最小权限。</p>
-<h2 id="1-用户和工作负载身份"><a href="#1-用户和工作负载身份" class="headerlink" title="1. 用户和工作负载身份"></a>1. 用户和工作负载身份</h2><p>集群区分两类身份：</p>
+            <p>这篇文章只讲 Kubernetes 网络隔离：NetworkPolicy 如何限制哪些 Pod、命名空间和端口可以互相访问。</p>
+<h2 id="1-默认状态"><a href="#1-默认状态" class="headerlink" title="1. 默认状态"></a>1. 默认状态</h2><p>NetworkPolicy 不隔离流量；只有策略选择到目标 Pod 后，策略才开始限制流量。集群还必须使用支持 NetworkPolicy 的 CNI，策略才会真正生效。</p>
+<div class="mermaid">
+flowchart LR
+    F[frontend Pod] -->|允许 TCP 8080| O[orders Pod]
+    U[未知 Pod] --x|策略拒绝| O
+</div>
+
+<p>NetworkPolicy 是工作负载级网络规则，不是网络防火墙替代品，也不能替代应用鉴权。</p>
+<h2 id="2-只允许前端访问订单服务"><a href="#2-只允许前端访问订单服务" class="headerlink" title="2. 只允许前端访问订单服务"></a>2. 只允许前端访问订单服务</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">networking.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">NetworkPolicy</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-ingress</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">podSelector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">policyTypes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="string">Ingress</span></span><br><span class="line">  <span class="attr">ingress:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">from:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">podSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">app:</span> <span class="string">frontend</span></span><br><span class="line">      <span class="attr">ports:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
+
+<p>该策略只选择带 <code>app: orders</code> 标签的目标 Pod，并允许来自同命名空间中 <code>app: frontend</code> Pod 的 TCP 8080 流量。</p>
+<h2 id="3-namespaceSelector"><a href="#3-namespaceSelector" class="headerlink" title="3. namespaceSelector"></a>3. namespaceSelector</h2><p>允许另一个命名空间访问：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">ingress:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">from:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">          <span class="attr">matchLabels:</span></span><br><span class="line">            <span class="attr">environment:</span> <span class="string">prod</span></span><br><span class="line">    <span class="attr">ports:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">        <span class="attr">port:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
+
+<p>命名空间标签使用：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label namespace prod environment=prod</span><br></pre></td></tr></table></figure>
+
+<h2 id="4-同时限制命名空间和-Pod"><a href="#4-同时限制命名空间和-Pod" class="headerlink" title="4. 同时限制命名空间和 Pod"></a>4. 同时限制命名空间和 Pod</h2><p>一个 <code>from</code> 条目中的多个选择器会按逻辑与关系组合：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">from:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">      <span class="attr">matchLabels:</span></span><br><span class="line">        <span class="attr">team:</span> <span class="string">platform</span></span><br><span class="line">    <span class="attr">podSelector:</span></span><br><span class="line">      <span class="attr">matchLabels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">gateway</span></span><br></pre></td></tr></table></figure>
+
+<p>多个 <code>- from</code> 条目是逻辑或关系，任意一个匹配即可。</p>
+<h2 id="5-禁止所有出站流量"><a href="#5-禁止所有出站流量" class="headerlink" title="5. 禁止所有出站流量"></a>5. 禁止所有出站流量</h2><p>先选中 Pod，再只允许 DNS 和特定依赖：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">networking.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">NetworkPolicy</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-egress</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">podSelector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">policyTypes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="string">Egress</span></span><br><span class="line">  <span class="attr">egress:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">to:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">kubernetes.io/metadata.name:</span> <span class="string">kube-system</span></span><br><span class="line">      <span class="attr">ports:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">UDP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">53</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">53</span></span><br></pre></td></tr></table></figure>
+
+<p>示例只是核心骨架，生产中还应补充数据库、Redis、消息队列和外部 API 的端点规则。</p>
+<h2 id="6-排障"><a href="#6-排障" class="headerlink" title="6. 排障"></a>6. 排障</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get networkpolicy -n prod</span><br><span class="line">kubectl describe networkpolicy orders-ingress -n prod</span><br><span class="line">kubectl <span class="built_in">exec</span> -n prod &lt;frontend-pod&gt; -- curl -v http://orders:8080/healthz</span><br></pre></td></tr></table></figure>
+
+<p>若流量突然失败，先确认是否是最近创建或修改了策略，再检查：</p>
 <ul>
-<li>人或外部系统通过用户、证书或云平台身份访问 API。</li>
-<li>Pod 使用 ServiceAccount 访问 API。</li>
+<li>Pod 标签是否与 <code>podSelector</code> 一致。</li>
+<li>命名空间标签是否已设置。</li>
+<li>入站和出站是否同时被策略限制。</li>
+<li>源地址是否来自网关而不是业务 Pod。</li>
+<li>CNI 是否支持并已加载策略。</li>
 </ul>
-<p>不需要访问 Kubernetes API 的应用，不应拥有 API Token。</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">serviceAccountName:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">automountServiceAccountToken:</span> <span class="literal">false</span></span><br></pre></td></tr></table></figure>
-
-<p>这会关闭默认自动挂载，降低凭据暴露面。</p>
-<h2 id="2-创建-ServiceAccount"><a href="#2-创建-ServiceAccount" class="headerlink" title="2. 创建 ServiceAccount"></a>2. 创建 ServiceAccount</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">ServiceAccount</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br></pre></td></tr></table></figure>
-
-<p>Pod 在模板中引用：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">serviceAccountName:</span> <span class="string">orders</span></span><br></pre></td></tr></table></figure>
-
-<p>ServiceAccount 只表示身份，不表示权限。</p>
-<h2 id="3-Role-和-RoleBinding"><a href="#3-Role-和-RoleBinding" class="headerlink" title="3. Role 和 RoleBinding"></a>3. Role 和 RoleBinding</h2><p>Role 的权限只限于一个命名空间：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">rbac.authorization.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Role</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-reader</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">rules:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">apiGroups:</span> [<span class="string">&quot;&quot;</span>]</span><br><span class="line">    <span class="attr">resources:</span> [<span class="string">&quot;pods&quot;</span>, <span class="string">&quot;services&quot;</span>]</span><br><span class="line">    <span class="attr">verbs:</span> [<span class="string">&quot;get&quot;</span>, <span class="string">&quot;list&quot;</span>, <span class="string">&quot;watch&quot;</span>]</span><br></pre></td></tr></table></figure>
-
-<p>RoleBinding 把权限授予身份：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">rbac.authorization.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">RoleBinding</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-reader</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">subjects:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">kind:</span> <span class="string">ServiceAccount</span></span><br><span class="line">    <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">    <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">roleRef:</span></span><br><span class="line">  <span class="attr">kind:</span> <span class="string">Role</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-reader</span></span><br><span class="line">  <span class="attr">apiGroup:</span> <span class="string">rbac.authorization.k8s.io</span></span><br></pre></td></tr></table></figure>
-
-<p>ClusterRole 和 ClusterRoleBinding 可以授予集群级资源权限，但应尽量避免授予工作负载。</p>
-<h2 id="4-验证权限"><a href="#4-验证权限" class="headerlink" title="4. 验证权限"></a>4. 验证权限</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl auth can-i get pods --as system:serviceaccount:prod:orders -n prod</span><br><span class="line">kubectl auth can-i delete pods --as system:serviceaccount:prod:orders -n prod</span><br></pre></td></tr></table></figure>
-
-<p>也可以批量检查用户、角色和绑定：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get role,rolebinding -n prod</span><br><span class="line">kubectl describe rolebinding orders-reader -n prod</span><br></pre></td></tr></table></figure>
-
-<h2 id="5-最小权限原则"><a href="#5-最小权限原则" class="headerlink" title="5. 最小权限原则"></a>5. 最小权限原则</h2><p>不要先创建一个带 <code>cluster-admin</code> 权限的服务账号再逐步排障。应先明确应用需要：</p>
-<ul>
-<li>读哪些资源。</li>
-<li>哪些 namespace。</li>
-<li>是否需要 watch。</li>
-<li>是否需要 create、update 或 delete。</li>
-<li>是否只需要外部云平台权限而不是 Kubernetes 权限。</li>
-</ul>
-<p>生产中常见风险包括：</p>
-<ul>
-<li>工作负载拥有节点级或 Secret 读取权限。</li>
-<li>开发者长期持有集群管理员 kubeconfig。</li>
-<li>自动化工具和应用共用同一个高权限账号。</li>
-<li>服务账号被设置为默认账号。</li>
-</ul>
-<h2 id="6-参考文档"><a href="#6-参考文档" class="headerlink" title="6. 参考文档"></a>6. 参考文档</h2><ul>
-<li>Kubernetes 官方文档：RBAC Authorization — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/" >https://kubernetes.io/docs/reference/access-authn-authz/rbac/<i class="fas fa-external-link-alt"></i></a></li>
-<li>Kubernetes 官方文档：Configure Service Accounts — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/" >https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/<i class="fas fa-external-link-alt"></i></a></li>
+<h2 id="7-参考文档"><a href="#7-参考文档" class="headerlink" title="7. 参考文档"></a>7. 参考文档</h2><ul>
+<li>Kubernetes 官方文档：Network Policies — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/network-policies/" >https://kubernetes.io/docs/concepts/services-networking/network-policies/<i class="fas fa-external-link-alt"></i></a></li>
 </ul>
 
           
@@ -411,15 +403,15 @@
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/RBAC/">RBAC</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/NetworkPolicy/">NetworkPolicy</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/ServiceAccount/">ServiceAccount</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/CNI/">CNI</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E5%AE%89%E5%85%A8/">安全</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/">网络安全</a>
                   </li>
                 
               </ul>
@@ -438,14 +430,14 @@
               <div class="prev-post">
                 <a class="prev"
                   rel="prev"
-                  href="/2026/12/15/python-oop-class-instance/"
-                  title="Python 面向对象第一关：类与实例"
+                  href="/2026/12/13/k8s-pv-pvc-storage/"
+                  title="Kubernetes 上手笔记：PV、PVC 与有状态存储"
                 >
                   <span class="left arrow-icon flex-center">
                     <i class="fas fa-chevron-left"></i>
                   </span>
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">Python 面向对象第一关：类与实例</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：PV、PVC 与有状态存储</span>
                     <span class="post-nav-item">上一篇</span>
                   </span>
                 </a>
@@ -455,11 +447,11 @@
               <div class="next-post">
                 <a class="next"
                   rel="next"
-                  href="/2026/12/10/k8s-pv-pvc-storage/"
-                  title="Kubernetes 上手笔记：PV、PVC 与有状态存储"
+                  href="/2026/12/07/k8s-network-service-coredns/"
+                  title="Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS"
                 >
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：PV、PVC 与有状态存储</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS</span>
                     <span class="post-nav-item">下一篇</span>
                   </span>
                   <span class="right arrow-icon flex-center">
@@ -487,7 +479,7 @@
       <div class="pc-post-toc right-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E7%94%A8%E6%88%B7%E5%92%8C%E5%B7%A5%E4%BD%9C%E8%B4%9F%E8%BD%BD%E8%BA%AB%E4%BB%BD"><span class="nav-number">1.</span> <span class="nav-text">1. 用户和工作负载身份</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%88%9B%E5%BB%BA-ServiceAccount"><span class="nav-number">2.</span> <span class="nav-text">2. 创建 ServiceAccount</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-Role-%E5%92%8C-RoleBinding"><span class="nav-number">3.</span> <span class="nav-text">3. Role 和 RoleBinding</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%AA%8C%E8%AF%81%E6%9D%83%E9%99%90"><span class="nav-number">4.</span> <span class="nav-text">4. 验证权限</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E5%8E%9F%E5%88%99"><span class="nav-number">5.</span> <span class="nav-text">5. 最小权限原则</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">6.</span> <span class="nav-text">6. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%BB%98%E8%AE%A4%E7%8A%B6%E6%80%81"><span class="nav-number">1.</span> <span class="nav-text">1. 默认状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%8F%AA%E5%85%81%E8%AE%B8%E5%89%8D%E7%AB%AF%E8%AE%BF%E9%97%AE%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1"><span class="nav-number">2.</span> <span class="nav-text">2. 只允许前端访问订单服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-namespaceSelector"><span class="nav-number">3.</span> <span class="nav-text">3. namespaceSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%90%8C%E6%97%B6%E9%99%90%E5%88%B6%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%92%8C-Pod"><span class="nav-number">4.</span> <span class="nav-text">4. 同时限制命名空间和 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%A6%81%E6%AD%A2%E6%89%80%E6%9C%89%E5%87%BA%E7%AB%99%E6%B5%81%E9%87%8F"><span class="nav-number">5.</span> <span class="nav-text">5. 禁止所有出站流量</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C"><span class="nav-number">6.</span> <span class="nav-text">6. 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 
@@ -662,7 +654,7 @@
       <div class="tablet-post-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E7%94%A8%E6%88%B7%E5%92%8C%E5%B7%A5%E4%BD%9C%E8%B4%9F%E8%BD%BD%E8%BA%AB%E4%BB%BD"><span class="nav-number">1.</span> <span class="nav-text">1. 用户和工作负载身份</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%88%9B%E5%BB%BA-ServiceAccount"><span class="nav-number">2.</span> <span class="nav-text">2. 创建 ServiceAccount</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-Role-%E5%92%8C-RoleBinding"><span class="nav-number">3.</span> <span class="nav-text">3. Role 和 RoleBinding</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%AA%8C%E8%AF%81%E6%9D%83%E9%99%90"><span class="nav-number">4.</span> <span class="nav-text">4. 验证权限</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E5%8E%9F%E5%88%99"><span class="nav-number">5.</span> <span class="nav-text">5. 最小权限原则</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">6.</span> <span class="nav-text">6. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%BB%98%E8%AE%A4%E7%8A%B6%E6%80%81"><span class="nav-number">1.</span> <span class="nav-text">1. 默认状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%8F%AA%E5%85%81%E8%AE%B8%E5%89%8D%E7%AB%AF%E8%AE%BF%E9%97%AE%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1"><span class="nav-number">2.</span> <span class="nav-text">2. 只允许前端访问订单服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-namespaceSelector"><span class="nav-number">3.</span> <span class="nav-text">3. namespaceSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%90%8C%E6%97%B6%E9%99%90%E5%88%B6%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%92%8C-Pod"><span class="nav-number">4.</span> <span class="nav-text">4. 同时限制命名空间和 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%A6%81%E6%AD%A2%E6%89%80%E6%9C%89%E5%87%BA%E7%AB%99%E6%B5%81%E9%87%8F"><span class="nav-number">5.</span> <span class="nav-text">5. 禁止所有出站流量</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C"><span class="nav-number">6.</span> <span class="nav-text">6. 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 

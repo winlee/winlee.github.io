@@ -9,7 +9,7 @@
   
   <title>
     
-      Kubernetes 上手笔记：Pod 调度与亲和性 |
+      Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS |
     
     Xing&#39;s Blog
   </title>
@@ -258,7 +258,7 @@
       <div class="post-content-bottom border-box">
         
           <div class="post-title">
-            Kubernetes 上手笔记：Pod 调度与亲和性
+            Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS
           </div>
         
 
@@ -280,13 +280,13 @@
     
       <span class="meta-info-item post-create-date">
         <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
-        <span class="datetime">2026-12-01</span>
+        <span class="datetime">2026-12-07</span>
       </span>
 
       
         <span class="meta-info-item post-update-date">
           <i class="icon fa-solid fa-file-pen"></i>&nbsp;
-          <span class="datetime" data-updated="Tue Dec 01 2026 00:00:00 GMT+0800">2026-12-01</span>
+          <span class="datetime" data-updated="Mon Dec 07 2026 00:00:00 GMT+0800">2026-12-07</span>
         </span>
       
     
@@ -309,16 +309,16 @@
               <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Pod/">Pod</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Service/">Service</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E8%B0%83%E5%BA%A6/">调度</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/EndpointSlice/">EndpointSlice</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/affinity/">affinity</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/CoreDNS/">CoreDNS</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E6%B1%A1%E7%82%B9%E5%AE%B9%E5%BF%8D%E5%BA%A6/">污点容忍度</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%BD%91%E7%BB%9C/">网络</a></li>
             
           
         </ul>
@@ -328,12 +328,12 @@
     
     
       <span class="meta-info-item post-word-count">
-        <i class="icon fas fa-file-word"></i>&nbsp;<span>748 字</span>
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>564 字</span>
       </span>
     
     
       <span class="meta-info-item post-min2read">
-        <i class="icon fas fa-clock"></i>&nbsp;<span>3 分钟</span>
+        <i class="icon fas fa-clock"></i>&nbsp;<span>2 分钟</span>
       </span>
     
     
@@ -351,74 +351,56 @@
           
 
           
-            <p>这篇文章只讲一个问题：为什么 Pod 会落在某台节点，以及如何让调度结果符合资源、可用区和业务隔离要求。</p>
-<h2 id="1-调度发生在谁身上"><a href="#1-调度发生在谁身上" class="headerlink" title="1. 调度发生在谁身上"></a>1. 调度发生在谁身上</h2><p>调度器只负责把尚未绑定的 Pod 绑定到节点，不负责启动容器。节点上的 kubelet 收到绑定结果后，再拉取镜像并管理容器生命周期。</p>
+            <p>这篇文章只讲 Kubernetes 集群内网络中的一条核心链路：客户端如何解析 Service 名称，以及流量如何找到 Pod。</p>
+<h2 id="1-为什么不能直接访问-Pod-IP"><a href="#1-为什么不能直接访问-Pod-IP" class="headerlink" title="1. 为什么不能直接访问 Pod IP"></a>1. 为什么不能直接访问 Pod IP</h2><p>Pod IP 会随着重建变化。Deployment 生成的多个副本需要一个稳定入口，因此集群使用 Service 聚合一组后端地址。</p>
 <div class="mermaid">
 flowchart LR
-    API[kube-apiserver] --> S[kube-scheduler]
-    S -->|过滤不合适节点| F[候选节点]
-    F -->|打分并选址| B[绑定到目标节点]
-    B --> K[kubelet]
-    K --> C[启动容器]
+    C[客户端 Pod] -->|DNS 查询 orders.prod| D[CoreDNS]
+    D -->|ClusterIP| S[Service]
+    S --> E[EndpointSlice]
+    E --> P1[Pod 1]
+    E --> P2[Pod 2]
 </div>
 
-<p>调度器先过滤不满足条件的节点，再为候选节点打分。常见约束包括：CPU 和内存是否充足、节点亲和性、污点与容忍度、拓扑打散、PVC 是否能挂载等。</p>
-<h2 id="2-requests-和-limits"><a href="#2-requests-和-limits" class="headerlink" title="2. requests 和 limits"></a>2. requests 和 limits</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">resources:</span></span><br><span class="line">  <span class="attr">requests:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">250m</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">256Mi</span></span><br><span class="line">  <span class="attr">limits:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">512Mi</span></span><br></pre></td></tr></table></figure>
+<h2 id="2-Service-的基本配置"><a href="#2-Service-的基本配置" class="headerlink" title="2. Service 的基本配置"></a>2. Service 的基本配置</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">ClusterIP</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">80</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
 
-<p><code>requests</code> 是调度器判断资源是否足够的依据；<code>limits</code> 是运行时约束。CPU 超限会被节流，内存超限可能触发 OOMKilled。</p>
-<p>检查资源与调度状态：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get pod -o wide</span><br><span class="line">kubectl describe pod &lt;pod-name&gt;</span><br><span class="line">kubectl top pod</span><br><span class="line">kubectl top node</span><br></pre></td></tr></table></figure>
+<p>这里的两个端口语义不同：</p>
+<ul>
+<li><code>port</code> 是 Service 暴露的端口。</li>
+<li><code>targetPort</code> 是容器实际监听的端口。</li>
+</ul>
+<p>完整域名一般形如：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">orders.prod.svc.cluster.local</span><br></pre></td></tr></table></figure>
 
-<p>如果 Pod 长时间是 <code>Pending</code>，优先看 Events 中的 <code>FailedScheduling</code>，不要只看容器日志。</p>
-<h2 id="3-nodeSelector"><a href="#3-nodeSelector" class="headerlink" title="3. nodeSelector"></a>3. nodeSelector</h2><p>最简单的节点约束是标签选择：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">nodeSelector:</span></span><br><span class="line">    <span class="attr">disktype:</span> <span class="string">ssd</span></span><br></pre></td></tr></table></figure>
+<p>同命名空间可用 <code>orders</code>，跨命名空间可用 <code>orders.prod</code>。</p>
+<h2 id="3-selector-与-EndpointSlice"><a href="#3-selector-与-EndpointSlice" class="headerlink" title="3. selector 与 EndpointSlice"></a>3. selector 与 EndpointSlice</h2><p>Service 后端由 <code>selector</code> 匹配 Pod 标签。匹配结果由 EndpointSlice 控制器维护。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get endpointslice -l kubernetes.io/service-name=orders -n prod</span><br><span class="line">kubectl get pod -l app=orders -n prod -o wide</span><br><span class="line">kubectl describe service orders -n prod</span><br></pre></td></tr></table></figure>
 
-<p>节点先打标签：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-1 disktype=ssd</span><br></pre></td></tr></table></figure>
+<p>如果 EndpointSlice 空白，优先检查：</p>
+<ul>
+<li>Service selector 是否等于 Pod labels。</li>
+<li>Pod 是否 Ready。</li>
+<li>Pod 是否在目标命名空间。</li>
+<li>NetworkPolicy 是否阻止流量。</li>
+</ul>
+<h2 id="4-CoreDNS-排障"><a href="#4-CoreDNS-排障" class="headerlink" title="4. CoreDNS 排障"></a>4. CoreDNS 排障</h2><p>先确认集群 DNS 可用：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get pod -n kube-system -l k8s-app=kube-dns</span><br><span class="line">kubectl logs -n kube-system -l k8s-app=kube-dns</span><br></pre></td></tr></table></figure>
 
-<p>标签不匹配时，Pod 不会进入运行状态，而会停在 <code>Pending</code>。</p>
-<h2 id="4-节点亲和性"><a href="#4-节点亲和性" class="headerlink" title="4. 节点亲和性"></a>4. 节点亲和性</h2><p>需要软约束或更复杂表达时使用节点亲和性：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">affinity:</span></span><br><span class="line">    <span class="attr">nodeAffinity:</span></span><br><span class="line">      <span class="attr">preferredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">weight:</span> <span class="number">80</span></span><br><span class="line">          <span class="attr">preference:</span></span><br><span class="line">            <span class="attr">matchExpressions:</span></span><br><span class="line">              <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">                <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">                <span class="attr">values:</span></span><br><span class="line">                  <span class="bullet">-</span> <span class="string">zone-a</span></span><br></pre></td></tr></table></figure>
+<p>用临时容器解析服务：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl run dns-test --<span class="built_in">rm</span> -it --image=busybox:1.36 --restart=Never -- \</span><br><span class="line">  nslookup orders.prod.svc.cluster.local</span><br></pre></td></tr></table></figure>
 
-<p><code>required...</code> 是调度必须满足的硬约束；<code>preferred...</code> 是尽量满足的软约束。已运行的 Pod 不会因为节点亲和性后来发生变化而立即重调度。</p>
-<h2 id="5-污点与容忍度"><a href="#5-污点与容忍度" class="headerlink" title="5. 污点与容忍度"></a>5. 污点与容忍度</h2><p>污点加在节点上，容忍度声明在 Pod 上：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl taint nodes worker-1 dedicated=orders:NoSchedule</span><br></pre></td></tr></table></figure>
+<p>若解析成功但请求失败，继续检查 Service 后端、Pod 监听端口、NetworkPolicy 和负载均衡规则。</p>
+<h2 id="5-无头-Service"><a href="#5-无头-Service" class="headerlink" title="5. 无头 Service"></a>5. 无头 Service</h2><p>需要直接获得多个 Pod 地址时，可以使用无头 Service：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-headless</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">clusterIP:</span> <span class="string">None</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">port:</span> <span class="number">8080</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
 
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">tolerations:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">dedicated</span></span><br><span class="line">      <span class="attr">operator:</span> <span class="string">Equal</span></span><br><span class="line">      <span class="attr">value:</span> <span class="string">orders</span></span><br><span class="line">      <span class="attr">effect:</span> <span class="string">NoSchedule</span></span><br></pre></td></tr></table></figure>
+<p>无头 Service 不提供一个普通 ClusterIP。常用于 StatefulSet 和需要客户端自行发现实例的场景。</p>
+<h2 id="6-排障命令"><a href="#6-排障命令" class="headerlink" title="6. 排障命令"></a>6. 排障命令</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl run curl-test --<span class="built_in">rm</span> -it --image=curlimages/curl --restart=Never -- \</span><br><span class="line">  curl -v http://orders.prod/healthz</span><br><span class="line"></span><br><span class="line">kubectl get endpointslice -n prod</span><br><span class="line">kubectl get service orders -n prod -o wide</span><br><span class="line">kubectl describe pod -n prod -l app=orders</span><br></pre></td></tr></table></figure>
 
-<p>容忍度表示允许调度，不表示必须调度。专用节点通常还要配合 <code>nodeSelector</code> 或节点亲和性使用。</p>
-<h2 id="6-Pod-分布与拓扑打散"><a href="#6-Pod-分布与拓扑打散" class="headerlink" title="6. Pod 分布与拓扑打散"></a>6. Pod 分布与拓扑打散</h2><p>三副本副本不要全部落在同一个可用区：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">topologySpreadConstraints:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">maxSkew:</span> <span class="number">1</span></span><br><span class="line">      <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">      <span class="attr">whenUnsatisfiable:</span> <span class="string">DoNotSchedule</span></span><br><span class="line">      <span class="attr">labelSelector:</span></span><br><span class="line">        <span class="attr">matchLabels:</span></span><br><span class="line">          <span class="attr">app:</span> <span class="string">orders</span></span><br></pre></td></tr></table></figure>
-
-<p><code>DoNotSchedule</code> 是硬约束，某些情况下会阻止扩容；<code>ScheduleAnyway</code> 则尽量满足约束，但允许兜底调度。</p>
-<h2 id="7-调度排障清单"><a href="#7-调度排障清单" class="headerlink" title="7. 调度排障清单"></a>7. 调度排障清单</h2><table>
-<thead>
-<tr>
-<th>现象</th>
-<th>优先检查</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Pod 一直 Pending</td>
-<td>Events、节点资源、亲和性、污点、PVC</td>
-</tr>
-<tr>
-<td>明明资源充足却 Pending</td>
-<td>nodeSelector、污点、拓扑约束、准入策略</td>
-</tr>
-<tr>
-<td>副本集中在一台节点</td>
-<td>镜像本地性、拓扑打散、节点评分、污点</td>
-</tr>
-<tr>
-<td>挂载导致调度失败</td>
-<td>PVC 状态、StorageClass、卷的访问模式</td>
-</tr>
-</tbody></table>
-<h2 id="8-参考文档"><a href="#8-参考文档" class="headerlink" title="8. 参考文档"></a>8. 参考文档</h2><ul>
-<li>Kubernetes 官方文档：Assigning Pods to Nodes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/" >https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/<i class="fas fa-external-link-alt"></i></a></li>
-<li>Kubernetes 官方文档：Taints and Tolerations — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" >https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/<i class="fas fa-external-link-alt"></i></a></li>
-<li>Kubernetes 官方文档：Pod Topology Spread Constraints — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/" >https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/<i class="fas fa-external-link-alt"></i></a></li>
+<p>按顺序检查：DNS、Service、Endpoint、Pod、探针、目标端口和网络策略。</p>
+<h2 id="7-参考文档"><a href="#7-参考文档" class="headerlink" title="7. 参考文档"></a>7. 参考文档</h2><ul>
+<li>Kubernetes 官方文档：Service — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/service/" >https://kubernetes.io/docs/concepts/services-networking/service/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：EndpointSlices — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/" >https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：DNS for Services and Pods — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/" >https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/<i class="fas fa-external-link-alt"></i></a></li>
 </ul>
 
           
@@ -436,19 +418,19 @@ flowchart LR
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Pod/">Pod</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Service/">Service</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E8%B0%83%E5%BA%A6/">调度</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/EndpointSlice/">EndpointSlice</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/affinity/">affinity</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/CoreDNS/">CoreDNS</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E6%B1%A1%E7%82%B9%E5%AE%B9%E5%BF%8D%E5%BA%A6/">污点容忍度</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%BD%91%E7%BB%9C/">网络</a>
                   </li>
                 
               </ul>
@@ -467,14 +449,14 @@ flowchart LR
               <div class="prev-post">
                 <a class="prev"
                   rel="prev"
-                  href="/2026/12/01/ai-code-sandbox-gvisor-go/"
-                  title="AI 代码执行沙箱：Go + gVisor 实践"
+                  href="/2026/12/10/k8s-networkpolicy-access-control/"
+                  title="Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络"
                 >
                   <span class="left arrow-icon flex-center">
                     <i class="fas fa-chevron-left"></i>
                   </span>
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">AI 代码执行沙箱：Go + gVisor 实践</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络</span>
                     <span class="post-nav-item">上一篇</span>
                   </span>
                 </a>
@@ -484,11 +466,11 @@ flowchart LR
               <div class="next-post">
                 <a class="next"
                   rel="next"
-                  href="/2026/11/30/tesla-tree-longest-alternating-path/"
-                  title="特斯拉笔试：树上最长交替颜色路径"
+                  href="/2026/12/04/k8s-pod-scheduling-and-affinity/"
+                  title="Kubernetes 上手笔记：Pod 调度与亲和性"
                 >
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">特斯拉笔试：树上最长交替颜色路径</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：Pod 调度与亲和性</span>
                     <span class="post-nav-item">下一篇</span>
                   </span>
                   <span class="right arrow-icon flex-center">
@@ -516,7 +498,7 @@ flowchart LR
       <div class="pc-post-toc right-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%B0%83%E5%BA%A6%E5%8F%91%E7%94%9F%E5%9C%A8%E8%B0%81%E8%BA%AB%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 调度发生在谁身上</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-requests-%E5%92%8C-limits"><span class="nav-number">2.</span> <span class="nav-text">2. requests 和 limits</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-nodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6"><span class="nav-number">5.</span> <span class="nav-text">5. 污点与容忍度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-Pod-%E5%88%86%E5%B8%83%E4%B8%8E%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3"><span class="nav-number">6.</span> <span class="nav-text">6. Pod 分布与拓扑打散</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E8%B0%83%E5%BA%A6%E6%8E%92%E9%9A%9C%E6%B8%85%E5%8D%95"><span class="nav-number">7.</span> <span class="nav-text">7. 调度排障清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE-Pod-IP"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么不能直接访问 Pod IP</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Service-%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%85%8D%E7%BD%AE"><span class="nav-number">2.</span> <span class="nav-text">2. Service 的基本配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-selector-%E4%B8%8E-EndpointSlice"><span class="nav-number">3.</span> <span class="nav-text">3. selector 与 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-CoreDNS-%E6%8E%92%E9%9A%9C"><span class="nav-number">4.</span> <span class="nav-text">4. CoreDNS 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%97%A0%E5%A4%B4-Service"><span class="nav-number">5.</span> <span class="nav-text">5. 无头 Service</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C%E5%91%BD%E4%BB%A4"><span class="nav-number">6.</span> <span class="nav-text">6. 排障命令</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 
@@ -691,7 +673,7 @@ flowchart LR
       <div class="tablet-post-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%B0%83%E5%BA%A6%E5%8F%91%E7%94%9F%E5%9C%A8%E8%B0%81%E8%BA%AB%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 调度发生在谁身上</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-requests-%E5%92%8C-limits"><span class="nav-number">2.</span> <span class="nav-text">2. requests 和 limits</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-nodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6"><span class="nav-number">5.</span> <span class="nav-text">5. 污点与容忍度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-Pod-%E5%88%86%E5%B8%83%E4%B8%8E%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3"><span class="nav-number">6.</span> <span class="nav-text">6. Pod 分布与拓扑打散</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E8%B0%83%E5%BA%A6%E6%8E%92%E9%9A%9C%E6%B8%85%E5%8D%95"><span class="nav-number">7.</span> <span class="nav-text">7. 调度排障清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE-Pod-IP"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么不能直接访问 Pod IP</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Service-%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%85%8D%E7%BD%AE"><span class="nav-number">2.</span> <span class="nav-text">2. Service 的基本配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-selector-%E4%B8%8E-EndpointSlice"><span class="nav-number">3.</span> <span class="nav-text">3. selector 与 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-CoreDNS-%E6%8E%92%E9%9A%9C"><span class="nav-number">4.</span> <span class="nav-text">4. CoreDNS 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%97%A0%E5%A4%B4-Service"><span class="nav-number">5.</span> <span class="nav-text">5. 无头 Service</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C%E5%91%BD%E4%BB%A4"><span class="nav-number">6.</span> <span class="nav-text">6. 排障命令</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 
