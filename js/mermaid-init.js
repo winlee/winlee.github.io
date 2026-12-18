@@ -68,35 +68,119 @@
 
   function setupPanzoom(target) {
     var svg = target.querySelector('svg');
-    if (!svg || typeof window.Panzoom !== 'function') {
-      return;
-    }
+    if (!svg) return;
 
     var oldPanzoom = panzoomInstances.get(target);
-    if (oldPanzoom && target.__panzoomSvg === svg) {
-      return;
-    }
-    if (oldPanzoom) {
-      oldPanzoom.destroy();
-    }
+    if (oldPanzoom && target.__panzoomSvg === svg) return;
+    if (oldPanzoom) oldPanzoom.destroy();
 
     svg.style.maxWidth = 'none';
     svg.style.width = '100%';
     svg.style.height = 'auto';
+    svg.style.transformOrigin = '50% 50%';
+    svg.style.touchAction = 'none';
 
-    var panzoom = window.Panzoom(svg, {
-      cursor: 'grab',
-      maxScale: 5,
-      minScale: 1,
-      panOnlyWhenZoomed: true
-    });
+    var state = {
+      scale: 1,
+      x: 0,
+      y: 0,
+      pointers: new Map(),
+      pinchDistance: 0
+    };
+
+    function applyTransform() {
+      svg.style.transform = 'translate(' + state.x + 'px, ' + state.y + 'px) scale(' + state.scale + ')';
+    }
+
+    function reset() {
+      state.scale = 1;
+      state.x = 0;
+      state.y = 0;
+      applyTransform();
+    }
+
+    function zoom(nextScale) {
+      state.scale = Math.max(1, Math.min(5, nextScale));
+      if (state.scale === 1) {
+        state.x = 0;
+        state.y = 0;
+      }
+      applyTransform();
+    }
+
+    function getScale() {
+      return state.scale;
+    }
+
+    function zoomWithWheel(event) {
+      event.preventEvent && event.preventEvent();
+      event.preventDefault();
+      var factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+      zoom(state.scale * factor);
+    }
+
+    function onPointerDown(event) {
+      state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      svg.setPointerCapture && svg.setPointerCapture(event.pointerId);
+
+      if (state.pointers.size === 2) {
+        var points = Array.from(state.pointers.values());
+        state.pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      }
+    }
+
+    function onPointerMove(event) {
+      if (!state.pointers.has(event.pointerId)) return;
+
+      var previous = state.pointers.get(event.pointerId);
+      state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (state.pointers.size === 1 && state.scale > 1) {
+        state.x += event.clientX - previous.x;
+        state.y += event.clientY - previous.y;
+        applyTransform();
+        return;
+      }
+
+      if (state.pointers.size === 2) {
+        var points = Array.from(state.pointers.values());
+        var distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        if (state.pinchDistance > 0) {
+          zoom(state.scale * (distance / state.pinchDistance));
+        }
+        state.pinchDistance = distance;
+      }
+    }
+
+    function onPointerUp(event) {
+      state.pointers.delete(event.pointerId);
+      state.pinchDistance = 0;
+    }
+
+    var panzoom = {
+      zoom: zoom,
+      reset: reset,
+      getScale: getScale,
+      zoomWithWheel: zoomWithWheel,
+      destroy: function () {
+        target.removeEventListener('wheel', zoomWithWheel);
+        svg.removeEventListener('pointerdown', onPointerDown);
+        svg.removeEventListener('pointermove', onPointerMove);
+        svg.removeEventListener('pointerup', onPointerUp);
+        svg.removeEventListener('pointercancel', onPointerUp);
+      }
+    };
+
+    reset();
+    target.addEventListener('wheel', zoomWithWheel, { passive: false });
+    svg.addEventListener('pointerdown', onPointerDown);
+    svg.addEventListener('pointermove', onPointerMove);
+    svg.addEventListener('pointerup', onPointerUp);
+    svg.addEventListener('pointercancel', onPointerUp);
 
     panzoomInstances.set(target, panzoom);
     target.__panzoomSvg = svg;
-
     target.parentElement && target.parentElement.classList.add('mermaid-interactive');
-
-    target.addEventListener('wheel', panzoom.zoomWithWheel, { passive: false });
   }
 
   function setupRenderedMermaids() {
