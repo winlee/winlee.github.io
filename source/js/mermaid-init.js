@@ -85,12 +85,10 @@
     svg.style.height = 'auto';
 
     var panzoom = window.Panzoom(svg, {
-      canvas: true,
       cursor: 'grab',
       maxScale: 5,
       minScale: 1,
-      panOnlyWhenZoomed: true,
-      pinchAndPan: true
+      panOnlyWhenZoomed: true
     });
 
     panzoomInstances.set(target, panzoom);
@@ -160,6 +158,4 @@
   });
   window.addEventListener('pjax:complete', renderAllMermaid);
   window.addEventListener('pjax:success', renderAllMermaid);
-
-  setInterval(setupRenderedMermaids, 1000);
 })();
