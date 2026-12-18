@@ -9,7 +9,7 @@
   
   <title>
     
-      Kubernetes 上手笔记：PV、PVC 与有状态存储 |
+      Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络 |
     
     Xing&#39;s Blog
   </title>
@@ -258,7 +258,7 @@
       <div class="post-content-bottom border-box">
         
           <div class="post-title">
-            Kubernetes 上手笔记：PV、PVC 与有状态存储
+            Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络
           </div>
         
 
@@ -280,13 +280,13 @@
     
       <span class="meta-info-item post-create-date">
         <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
-        <span class="datetime">2026-12-17</span>
+        <span class="datetime">2026-12-07</span>
       </span>
 
       
         <span class="meta-info-item post-update-date">
           <i class="icon fa-solid fa-file-pen"></i>&nbsp;
-          <span class="datetime" data-updated="Thu Dec 17 2026 00:00:00 GMT+0800">2026-12-17</span>
+          <span class="datetime" data-updated="Mon Dec 07 2026 00:00:00 GMT+0800">2026-12-07</span>
         </span>
       
     
@@ -309,16 +309,13 @@
               <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Kubernetes/">Kubernetes</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/PVC/">PVC</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/NetworkPolicy/">NetworkPolicy</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/PV/">PV</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/CNI/">CNI</a></li>
             
           
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/StorageClass/">StorageClass</a></li>
-            
-          
-              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%AD%98%E5%82%A8/">存储</a></li>
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/">网络安全</a></li>
             
           
         </ul>
@@ -328,7 +325,7 @@
     
     
       <span class="meta-info-item post-word-count">
-        <i class="icon fas fa-file-word"></i>&nbsp;<span>603 字</span>
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>532 字</span>
       </span>
     
     
@@ -351,50 +348,44 @@
           
 
           
-            <p>这篇文章只讲 Kubernetes 存储：PV、PVC、StorageClass 如何把底层卷交给 Pod 使用，以及有状态工作负载需要注意什么。</p>
-<h2 id="1-容器为什么需要持久卷"><a href="#1-容器为什么需要持久卷" class="headerlink" title="1. 容器为什么需要持久卷"></a>1. 容器为什么需要持久卷</h2><p>容器重建会丢失容器文件系统中的数据。Deployment 和 StatefulSet 的容器重建不是持久存储方案，数据库、消息队列和上传文件必须使用 Volume。</p>
+            <p>这篇文章只讲 Kubernetes 网络隔离：NetworkPolicy 如何限制哪些 Pod、命名空间和端口可以互相访问。</p>
+<h2 id="1-默认状态"><a href="#1-默认状态" class="headerlink" title="1. 默认状态"></a>1. 默认状态</h2><p>NetworkPolicy 不隔离流量；只有策略选择到目标 Pod 后，策略才开始限制流量。集群还必须使用支持 NetworkPolicy 的 CNI，策略才会真正生效。</p>
 <div class="mermaid">
 flowchart LR
-    P[Pod] --> PVC[PVC 存储申请]
-    PVC --> SC[StorageClass]
-    SC --> PV[PV 实际存储卷]
-    PV --> D[云盘或共享存储]
+    F[frontend Pod] -->|允许 TCP 8080| O[orders Pod]
+    U[未知 Pod] --x|策略拒绝| O
 </div>
 
-<h2 id="2-创建-PVC"><a href="#2-创建-PVC" class="headerlink" title="2. 创建 PVC"></a>2. 创建 PVC</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">PersistentVolumeClaim</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-data</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">accessModes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="string">ReadWriteOnce</span></span><br><span class="line">  <span class="attr">storageClassName:</span> <span class="string">fast</span></span><br><span class="line">  <span class="attr">resources:</span></span><br><span class="line">    <span class="attr">requests:</span></span><br><span class="line">      <span class="attr">storage:</span> <span class="string">20Gi</span></span><br></pre></td></tr></table></figure>
+<p>NetworkPolicy 是工作负载级网络规则，不是网络防火墙替代品，也不能替代应用鉴权。</p>
+<h2 id="2-只允许前端访问订单服务"><a href="#2-只允许前端访问订单服务" class="headerlink" title="2. 只允许前端访问订单服务"></a>2. 只允许前端访问订单服务</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">networking.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">NetworkPolicy</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-ingress</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">podSelector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">policyTypes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="string">Ingress</span></span><br><span class="line">  <span class="attr">ingress:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">from:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">podSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">app:</span> <span class="string">frontend</span></span><br><span class="line">      <span class="attr">ports:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
 
-<p><code>ReadWriteOnce</code> 表示卷可以被一个节点上的工作负载按读写方式挂载，不代表只能有一个 Pod 访问，具体细节由存储驱动决定。</p>
-<p>StorageClass 决定卷如何动态创建：云盘类型、加密、回收策略、文件系统等应由集群管理员定义。</p>
-<h2 id="3-Pod-挂载-PVC"><a href="#3-Pod-挂载-PVC" class="headerlink" title="3. Pod 挂载 PVC"></a>3. Pod 挂载 PVC</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">containers:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">      <span class="attr">volumeMounts:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">data</span></span><br><span class="line">          <span class="attr">mountPath:</span> <span class="string">/data</span></span><br><span class="line">  <span class="attr">volumes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">data</span></span><br><span class="line">      <span class="attr">persistentVolumeClaim:</span></span><br><span class="line">        <span class="attr">claimName:</span> <span class="string">orders-data</span></span><br></pre></td></tr></table></figure>
+<p>该策略只选择带 <code>app: orders</code> 标签的目标 Pod，并允许来自同命名空间中 <code>app: frontend</code> Pod 的 TCP 8080 流量。</p>
+<h2 id="3-namespaceSelector"><a href="#3-namespaceSelector" class="headerlink" title="3. namespaceSelector"></a>3. namespaceSelector</h2><p>允许另一个命名空间访问：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">ingress:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">from:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">          <span class="attr">matchLabels:</span></span><br><span class="line">            <span class="attr">environment:</span> <span class="string">prod</span></span><br><span class="line">    <span class="attr">ports:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">        <span class="attr">port:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
 
-<p>挂载后应用只关心文件路径，不关心底层是云盘、本地盘还是网络存储。</p>
-<h2 id="4-检查绑定状态"><a href="#4-检查绑定状态" class="headerlink" title="4. 检查绑定状态"></a>4. 检查绑定状态</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get pvc -n prod</span><br><span class="line">kubectl describe pvc orders-data -n prod</span><br><span class="line">kubectl get pv</span><br><span class="line">kubectl get storageclass</span><br></pre></td></tr></table></figure>
+<p>命名空间标签使用：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label namespace prod environment=prod</span><br></pre></td></tr></table></figure>
 
-<p>PVC 一直 <code>Pending</code> 时，检查：</p>
+<h2 id="4-同时限制命名空间和-Pod"><a href="#4-同时限制命名空间和-Pod" class="headerlink" title="4. 同时限制命名空间和 Pod"></a>4. 同时限制命名空间和 Pod</h2><p>一个 <code>from</code> 条目中的多个选择器会按逻辑与关系组合：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">from:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">      <span class="attr">matchLabels:</span></span><br><span class="line">        <span class="attr">team:</span> <span class="string">platform</span></span><br><span class="line">    <span class="attr">podSelector:</span></span><br><span class="line">      <span class="attr">matchLabels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">gateway</span></span><br></pre></td></tr></table></figure>
+
+<p>多个 <code>- from</code> 条目是逻辑或关系，任意一个匹配即可。</p>
+<h2 id="5-禁止所有出站流量"><a href="#5-禁止所有出站流量" class="headerlink" title="5. 禁止所有出站流量"></a>5. 禁止所有出站流量</h2><p>先选中 Pod，再只允许 DNS 和特定依赖：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">networking.k8s.io/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">NetworkPolicy</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-egress</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">podSelector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">policyTypes:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="string">Egress</span></span><br><span class="line">  <span class="attr">egress:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">to:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">namespaceSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">kubernetes.io/metadata.name:</span> <span class="string">kube-system</span></span><br><span class="line">      <span class="attr">ports:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">UDP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">53</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">          <span class="attr">port:</span> <span class="number">53</span></span><br></pre></td></tr></table></figure>
+
+<p>示例只是核心骨架，生产中还应补充数据库、Redis、消息队列和外部 API 的端点规则。</p>
+<h2 id="6-排障"><a href="#6-排障" class="headerlink" title="6. 排障"></a>6. 排障</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get networkpolicy -n prod</span><br><span class="line">kubectl describe networkpolicy orders-ingress -n prod</span><br><span class="line">kubectl <span class="built_in">exec</span> -n prod &lt;frontend-pod&gt; -- curl -v http://orders:8080/healthz</span><br></pre></td></tr></table></figure>
+
+<p>若流量突然失败，先确认是否是最近创建或修改了策略，再检查：</p>
 <ul>
-<li>StorageClass 名称是否存在。</li>
-<li>集群是否支持动态供给。</li>
-<li>剩余容量是否足够。</li>
-<li>节点可用区是否和云盘可用区不一致。</li>
-<li>原有 PV 的访问模式是否符合请求。</li>
-</ul>
-<h2 id="5-StatefulSet-使用独立存储"><a href="#5-StatefulSet-使用独立存储" class="headerlink" title="5. StatefulSet 使用独立存储"></a>5. StatefulSet 使用独立存储</h2><p>Deployment 的副本通常共享或互换存储；StatefulSet 可以为每个实例生成独立 PVC：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">volumeClaimTemplates:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">metadata:</span></span><br><span class="line">      <span class="attr">name:</span> <span class="string">data</span></span><br><span class="line">    <span class="attr">spec:</span></span><br><span class="line">      <span class="attr">accessModes:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="string">ReadWriteOnce</span></span><br><span class="line">      <span class="attr">resources:</span></span><br><span class="line">        <span class="attr">requests:</span></span><br><span class="line">          <span class="attr">storage:</span> <span class="string">20Gi</span></span><br></pre></td></tr></table></figure>
-
-<p>每个 Pod 会形成稳定身份和对应的数据卷，例如 <code>data-orders-0</code>。但 Kubernetes 不会自动完成数据库备份、主从复制和数据一致性恢复。</p>
-<h2 id="6-删除与回收"><a href="#6-删除与回收" class="headerlink" title="6. 删除与回收"></a>6. 删除与回收</h2><p>PVC 删除后，PV 回收策略可能是保留、删除或动态释放；不要在生产中试图用删除 PVC 的方式确认清理行为。</p>
-<p>上线前确认：</p>
-<ul>
-<li>PVC 的回收策略。</li>
-<li>数据备份频率和恢复演练。</li>
-<li>是否允许跨可用区迁移。</li>
-<li>是否需要快照。</li>
-<li>删除命名空间是否会误删持久数据。</li>
+<li>Pod 标签是否与 <code>podSelector</code> 一致。</li>
+<li>命名空间标签是否已设置。</li>
+<li>入站和出站是否同时被策略限制。</li>
+<li>源地址是否来自网关而不是业务 Pod。</li>
+<li>CNI 是否支持并已加载策略。</li>
 </ul>
 <h2 id="7-参考文档"><a href="#7-参考文档" class="headerlink" title="7. 参考文档"></a>7. 参考文档</h2><ul>
-<li>Kubernetes 官方文档：Persistent Volumes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/storage/persistent-volumes/" >https://kubernetes.io/docs/concepts/storage/persistent-volumes/<i class="fas fa-external-link-alt"></i></a></li>
-<li>Kubernetes 官方文档：Storage Classes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/storage/storage-classes/" >https://kubernetes.io/docs/concepts/storage/storage-classes/<i class="fas fa-external-link-alt"></i></a></li>
-<li>Kubernetes 官方文档：StatefulSets — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/" >https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Network Policies — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/network-policies/" >https://kubernetes.io/docs/concepts/services-networking/network-policies/<i class="fas fa-external-link-alt"></i></a></li>
 </ul>
 
           
@@ -412,19 +403,15 @@ flowchart LR
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/PVC/">PVC</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/NetworkPolicy/">NetworkPolicy</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/PV/">PV</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/CNI/">CNI</a>
                   </li>
                 
                   <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/StorageClass/">StorageClass</a>
-                  </li>
-                
-                  <li class="tag-item border-box">
-                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E5%AD%98%E5%82%A8/">存储</a>
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/">网络安全</a>
                   </li>
                 
               </ul>
@@ -443,14 +430,14 @@ flowchart LR
               <div class="prev-post">
                 <a class="prev"
                   rel="prev"
-                  href="/2026/12/17/k8s-pod-scheduling-and-affinity/"
-                  title="Kubernetes 上手笔记：Pod 调度与亲和性"
+                  href="/2026/12/10/k8s-pv-pvc-storage/"
+                  title="Kubernetes 上手笔记：PV、PVC 与有状态存储"
                 >
                   <span class="left arrow-icon flex-center">
                     <i class="fas fa-chevron-left"></i>
                   </span>
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：Pod 调度与亲和性</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：PV、PVC 与有状态存储</span>
                     <span class="post-nav-item">上一篇</span>
                   </span>
                 </a>
@@ -460,11 +447,11 @@ flowchart LR
               <div class="next-post">
                 <a class="next"
                   rel="next"
-                  href="/2026/12/17/k8s-rbac-serviceaccount/"
-                  title="Kubernetes 上手笔记：ServiceAccount 与 RBAC"
+                  href="/2026/12/04/k8s-network-service-coredns/"
+                  title="Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS"
                 >
                   <span class="title flex-center">
-                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：ServiceAccount 与 RBAC</span>
+                    <span class="post-nav-title-item text-ellipsis">Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS</span>
                     <span class="post-nav-item">下一篇</span>
                   </span>
                   <span class="right arrow-icon flex-center">
@@ -492,7 +479,7 @@ flowchart LR
       <div class="pc-post-toc right-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%AE%B9%E5%99%A8%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E6%8C%81%E4%B9%85%E5%8D%B7"><span class="nav-number">1.</span> <span class="nav-text">1. 容器为什么需要持久卷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%88%9B%E5%BB%BA-PVC"><span class="nav-number">2.</span> <span class="nav-text">2. 创建 PVC</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-Pod-%E6%8C%82%E8%BD%BD-PVC"><span class="nav-number">3.</span> <span class="nav-text">3. Pod 挂载 PVC</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%A3%80%E6%9F%A5%E7%BB%91%E5%AE%9A%E7%8A%B6%E6%80%81"><span class="nav-number">4.</span> <span class="nav-text">4. 检查绑定状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-StatefulSet-%E4%BD%BF%E7%94%A8%E7%8B%AC%E7%AB%8B%E5%AD%98%E5%82%A8"><span class="nav-number">5.</span> <span class="nav-text">5. StatefulSet 使用独立存储</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%88%A0%E9%99%A4%E4%B8%8E%E5%9B%9E%E6%94%B6"><span class="nav-number">6.</span> <span class="nav-text">6. 删除与回收</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%BB%98%E8%AE%A4%E7%8A%B6%E6%80%81"><span class="nav-number">1.</span> <span class="nav-text">1. 默认状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%8F%AA%E5%85%81%E8%AE%B8%E5%89%8D%E7%AB%AF%E8%AE%BF%E9%97%AE%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1"><span class="nav-number">2.</span> <span class="nav-text">2. 只允许前端访问订单服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-namespaceSelector"><span class="nav-number">3.</span> <span class="nav-text">3. namespaceSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%90%8C%E6%97%B6%E9%99%90%E5%88%B6%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%92%8C-Pod"><span class="nav-number">4.</span> <span class="nav-text">4. 同时限制命名空间和 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%A6%81%E6%AD%A2%E6%89%80%E6%9C%89%E5%87%BA%E7%AB%99%E6%B5%81%E9%87%8F"><span class="nav-number">5.</span> <span class="nav-text">5. 禁止所有出站流量</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C"><span class="nav-number">6.</span> <span class="nav-text">6. 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 
@@ -667,7 +654,7 @@ flowchart LR
       <div class="tablet-post-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%AE%B9%E5%99%A8%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E6%8C%81%E4%B9%85%E5%8D%B7"><span class="nav-number">1.</span> <span class="nav-text">1. 容器为什么需要持久卷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%88%9B%E5%BB%BA-PVC"><span class="nav-number">2.</span> <span class="nav-text">2. 创建 PVC</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-Pod-%E6%8C%82%E8%BD%BD-PVC"><span class="nav-number">3.</span> <span class="nav-text">3. Pod 挂载 PVC</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%A3%80%E6%9F%A5%E7%BB%91%E5%AE%9A%E7%8A%B6%E6%80%81"><span class="nav-number">4.</span> <span class="nav-text">4. 检查绑定状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-StatefulSet-%E4%BD%BF%E7%94%A8%E7%8B%AC%E7%AB%8B%E5%AD%98%E5%82%A8"><span class="nav-number">5.</span> <span class="nav-text">5. StatefulSet 使用独立存储</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%88%A0%E9%99%A4%E4%B8%8E%E5%9B%9E%E6%94%B6"><span class="nav-number">6.</span> <span class="nav-text">6. 删除与回收</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%BB%98%E8%AE%A4%E7%8A%B6%E6%80%81"><span class="nav-number">1.</span> <span class="nav-text">1. 默认状态</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%8F%AA%E5%85%81%E8%AE%B8%E5%89%8D%E7%AB%AF%E8%AE%BF%E9%97%AE%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1"><span class="nav-number">2.</span> <span class="nav-text">2. 只允许前端访问订单服务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-namespaceSelector"><span class="nav-number">3.</span> <span class="nav-text">3. namespaceSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%90%8C%E6%97%B6%E9%99%90%E5%88%B6%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%92%8C-Pod"><span class="nav-number">4.</span> <span class="nav-text">4. 同时限制命名空间和 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%A6%81%E6%AD%A2%E6%89%80%E6%9C%89%E5%87%BA%E7%AB%99%E6%B5%81%E9%87%8F"><span class="nav-number">5.</span> <span class="nav-text">5. 禁止所有出站流量</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C"><span class="nav-number">6.</span> <span class="nav-text">6. 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
   </div>
 </div>
 
