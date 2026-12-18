@@ -73,6 +73,9 @@
     }
 
     var oldPanzoom = panzoomInstances.get(target);
+    if (oldPanzoom && target.__panzoomSvg === svg) {
+      return;
+    }
     if (oldPanzoom) {
       oldPanzoom.destroy();
     }
@@ -92,6 +95,8 @@
     });
 
     panzoomInstances.set(target, panzoom);
+    target.__panzoomSvg = svg;
+
     target.parentElement && target.parentElement.classList.add('mermaid-interactive');
 
     target.addEventListener('wheel', panzoom.zoomWithWheel, { passive: false });
@@ -156,6 +161,4 @@
   });
   window.addEventListener('pjax:complete', renderAllMermaid);
   window.addEventListener('pjax:success', renderAllMermaid);
-
-  setInterval(setupRenderedMermaids, 1000);
 })();
