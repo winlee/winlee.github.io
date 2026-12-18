@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：HPA 自动扩缩容
-date: 2026-12-17
+date: 2026-12-18
 categories:
   - k8s
 tags:

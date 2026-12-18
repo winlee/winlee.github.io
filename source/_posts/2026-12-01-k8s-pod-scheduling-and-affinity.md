@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：Pod 调度与亲和性
-date: 2026-12-17
+date: 2026-12-01
 categories:
   - k8s
 tags:
