@@ -136,6 +136,22 @@
     right: max(0.25rem, env(safe-area-inset-right));
     bottom: max(0.8rem, env(safe-area-inset-bottom));
   }
+
+  .header-content .left {
+    min-width: 0;
+  }
+
+  .header-content .right {
+    position: relative;
+    z-index: 20;
+  }
+
+  .header-content .right .mobile,
+  .header-content .right .mobile .menu-bar,
+  .header-content .right .mobile .search {
+    position: relative;
+    z-index: 21;
+  }
 }
 
 @media (max-width: 420px) {
