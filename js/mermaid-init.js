@@ -139,12 +139,21 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', renderAllMermaid);
+    document.addEventListener('DOMContentLoaded', function () {
+      renderAllMermaid();
+      setTimeout(setupRenderedMermaids, 300);
+      setTimeout(setupRenderedMermaids, 1200);
+    });
   } else {
     renderAllMermaid();
+    setTimeout(setupRenderedMermaids, 300);
+    setTimeout(setupRenderedMermaids, 1200);
   }
 
-  window.addEventListener('load', renderAllMermaid);
+  window.addEventListener('load', function () {
+    renderAllMermaid();
+    setTimeout(setupRenderedMermaids, 300);
+  });
   window.addEventListener('pjax:complete', renderAllMermaid);
   window.addEventListener('pjax:success', renderAllMermaid);
 })();
