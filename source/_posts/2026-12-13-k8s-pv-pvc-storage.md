@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：PV、PVC 与有状态存储
-date: 2026-12-10
+date: 2026-12-13
 categories:
   - k8s
 tags:

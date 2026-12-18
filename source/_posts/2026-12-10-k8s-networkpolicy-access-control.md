@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：NetworkPolicy 隔离 Pod 网络
-date: 2026-12-07
+date: 2026-12-10
 categories:
   - k8s
 tags:

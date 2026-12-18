@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：从零部署一个 Go 服务
-date: 2026-12-16
+date: 2026-12-01
 categories:
   - k8s
 tags:

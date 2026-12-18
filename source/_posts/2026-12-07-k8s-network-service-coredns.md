@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：Service、EndpointSlice 与 CoreDNS
-date: 2026-12-04
+date: 2026-12-07
 categories:
   - k8s
 tags:

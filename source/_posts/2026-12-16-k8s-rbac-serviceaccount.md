@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：ServiceAccount 与 RBAC
-date: 2026-12-13
+date: 2026-12-16
 categories:
   - k8s
 tags:

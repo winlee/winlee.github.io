@@ -1,6 +1,6 @@
 ---
 title: Kubernetes 上手笔记：Pod 优雅退出、核心配置与故障排查
-date: 2026-12-16
+date: 2026-12-17
 categories:
   - k8s
 tags:
