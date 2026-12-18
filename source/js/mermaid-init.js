@@ -88,10 +88,9 @@
       canvas: true,
       cursor: 'grab',
       maxScale: 5,
-      minScale: 0.5,
-      panOnlyWhenZoomed: false,
-      pinchAndPan: true,
-      contain: 'outside'
+      minScale: 1,
+      panOnlyWhenZoomed: true,
+      pinchAndPan: true
     });
 
     panzoomInstances.set(target, panzoom);
