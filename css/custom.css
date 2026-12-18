@@ -9,11 +9,87 @@
   border-radius: 8px;
   border: 1px solid #e2e8f0;
   min-height: 80px;
+  position: relative;
+  flex-direction: column;
+  touch-action: pan-x pan-y;
+  min-height: 8rem;
 }
 
 .mermaid svg {
+  display: block;
+  min-height: 6rem;
+  margin: 0 auto;
+  cursor: grab;
+  transform-origin: 0 0;
   max-width: 100% !important;
   height: auto !important;
+}
+
+.mermaid svg:active {
+  cursor: grabbing;
+}
+
+.mermaid-toolbar {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 8;
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 0.55rem;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.mermaid-action {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 0.38rem;
+  color: #334155;
+  background: #f1f5f9;
+  font-size: 0.9rem;
+  line-height: 2.25rem;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mermaid-action:active {
+  background: #e2e8f0;
+}
+
+.mermaid-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 3.75rem 1rem 1rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #f8fafc !important;
+  overflow: hidden;
+}
+
+.mermaid-fullscreen-open {
+  overflow: hidden;
+}
+
+.mermaid-expanded .mermaid-toolbar {
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.mermaid-expanded svg {
+  width: 100% !important;
+  height: calc(100dvh - 5rem) !important;
 }
 
 /* Mobile reading improvements */
@@ -151,6 +227,27 @@
   .header-content .right .mobile .search {
     position: relative;
     z-index: 21;
+  }
+
+  .mermaid {
+    min-height: 9rem;
+    padding: 3.25rem 0.25rem 0.75rem;
+  }
+
+  .mermaid-toolbar {
+    top: 0.45rem;
+    right: 0.45rem;
+  }
+
+  .mermaid-action {
+    min-width: 2.15rem;
+    min-height: 2.15rem;
+    line-height: 2.15rem;
+  }
+
+  .mermaid svg {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 }
 
