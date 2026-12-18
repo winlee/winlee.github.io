@@ -156,4 +156,6 @@
   });
   window.addEventListener('pjax:complete', renderAllMermaid);
   window.addEventListener('pjax:success', renderAllMermaid);
+
+  setInterval(setupRenderedMermaids, 1000);
 })();
