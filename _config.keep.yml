@@ -81,4 +81,5 @@ inject:
     - /css/custom.css
   js:
     - /js/libs/mermaid.min.js
+    - /js/libs/panzoom.min.js
     - /js/mermaid-init.js
