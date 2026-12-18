@@ -15,3 +15,147 @@
   max-width: 100% !important;
   height: auto !important;
 }
+
+/* Mobile reading improvements */
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  .page-main-content-middle {
+    padding: 0.75rem 0 1.25rem;
+  }
+
+  .page-main-content-middle .main-content,
+  .page-main-content-middle .main-content.has-toc {
+    width: calc(100% - 1.5rem) !important;
+    max-width: 100% !important;
+  }
+
+  .post-content,
+  .markdown-body,
+  .page-main-content {
+    min-width: 0;
+  }
+
+  .post-title {
+    font-size: 1.55rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .post-content {
+    font-size: 15.5px;
+    line-height: 1.85;
+  }
+
+  .post-content h1,
+  .post-content h2,
+  .post-content h3 {
+    scroll-margin-top: 5.5rem;
+  }
+
+  .post-content h1,
+  .post-content h2 {
+    line-height: 1.35;
+  }
+
+  .post-content h2 {
+    margin-top: 1.8rem;
+    font-size: 1.35rem;
+  }
+
+  .post-content h3 {
+    font-size: 1.15rem;
+  }
+
+  .post-content p,
+  .post-content li {
+    overflow-wrap: anywhere;
+  }
+
+  .post-content img,
+  .post-content video,
+  .mermaid,
+  .mermaid svg {
+    max-width: 100% !important;
+  }
+
+  .post-content .table-container,
+  .post-content figure.highlight,
+  .post-content pre,
+  .mermaid {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .post-content figure.highlight {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .post-content figure.highlight pre,
+  .post-content figure.highlight code,
+  .post-content pre code {
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+
+  .post-content table {
+    min-width: 32rem;
+  }
+
+  .post-meta-info-container {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
+
+  .header-content,
+  .header-drawer {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .header-drawer {
+    max-height: calc(100vh - var(--header-height));
+    overflow-y: auto;
+  }
+
+  .drawer-menu-list {
+    max-height: calc(100vh - var(--header-height));
+    overflow-y: auto;
+  }
+
+  .tablet-post-toc {
+    width: min(82vw, 20rem) !important;
+  }
+
+  .side-tools {
+    right: max(0.25rem, env(safe-area-inset-right));
+    bottom: max(0.8rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px) {
+  .post-content {
+    font-size: 15px;
+  }
+
+  .post-title {
+    font-size: 1.45rem !important;
+  }
+
+  .page-main-content-middle .main-content,
+  .page-main-content-middle .main-content.has-toc {
+    width: calc(100% - 1.25rem) !important;
+  }
+
+  .header-content .site-name {
+    max-width: 11rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
