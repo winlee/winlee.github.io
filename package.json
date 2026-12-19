@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "hexo generate",
+    "build:blog": "hexo generate",
+    "build:k8s-lab": "npm --prefix k8s-lab run build",
+    "build": "npm run build:blog && npm run build:k8s-lab",
     "clean": "hexo clean",
-    "deploy": "hexo deploy",
+    "deploy": "npm run build && hexo deploy",
     "server": "hexo server"
   },
   "hexo": {
