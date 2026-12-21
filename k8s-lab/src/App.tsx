@@ -3,7 +3,7 @@ import {
   Activity, ArrowLeft, ArrowRight, Box, Check, ChevronDown,
   CircleAlert, Cloud, Code2, Container, Copy, Cpu, Database, GitBranch,
   Globe2, Layers3, Network, Pause, Play, RotateCcw, Server, ShieldCheck,
-  Sparkles, Terminal, X,
+  Terminal, X,
 } from 'lucide-react';
 
 type Step = {
@@ -255,6 +255,15 @@ function App() {
     setScenarioId(id);
     setMobileTab('map');
   }
+  function jumpToNode(nodeId: string) {
+    const matchingSteps = steps.map((item, index) => item.active?.includes(nodeId) ? index : -1).filter((index) => index >= 0);
+    const target = matchingSteps.find((index) => index >= stepIndex) ?? matchingSteps[0];
+    if (target !== undefined) {
+      setStepIndex(target);
+      setPlaying(false);
+      setMobileTab('learn');
+    }
+  }
   function next() { setStepIndex((value) => Math.min(value + 1, steps.length - 1)); }
   function previous() { setStepIndex((value) => Math.max(value - 1, 0)); }
 
@@ -291,43 +300,45 @@ function App() {
 
           <div className="mobile-tabs"><button className={mobileTab === 'map' ? 'active' : ''} onClick={() => setMobileTab('map')}>流程画布</button><button className={mobileTab === 'learn' ? 'active' : ''} onClick={() => setMobileTab('learn')}>步骤讲解</button></div>
 
+          <section className="step-strip" aria-label="当前流程步骤">
+            <div className="step-strip-main">
+              <div className="step-strip-copy">
+                <div className="step-strip-meta"><span className={`step-state ${step.fault ? 'fault-state' : ''}`}><i />{step.fault ? '故障演练' : '当前步骤'}</span><span className="step-counter"><strong>{String(stepIndex + 1).padStart(2, '0')}</strong> / {String(steps.length).padStart(2, '0')}</span></div>
+                <h2>{step.title}</h2>
+                <div className="actor-label"><span>执行方</span>{step.actor}</div>
+                <p>{step.detail}</p>
+                <div className="step-strip-insight"><CircleAlert size={16} /><span><strong>学习要点</strong>{step.note}</span></div>
+              </div>
+              <div className="step-strip-actions">
+                <button className="step-action secondary" onClick={previous} disabled={stepIndex === 0}><ArrowLeft size={17} /> 上一步</button>
+                <button className="step-action primary" onClick={() => { if (stepIndex === steps.length - 1 && !playing) setStepIndex(0); setPlaying(!playing); }} aria-label={playing ? '暂停流程' : '播放流程'}>{playing ? <Pause size={17} /> : <Play size={17} fill="currentColor" />}{playing ? '暂停' : '播放'}</button>
+                <button className="step-action secondary" onClick={next} disabled={stepIndex >= steps.length - 1}>下一步 <ArrowRight size={17} /></button>
+                <button className="step-action restart" onClick={() => { setStepIndex(0); setPlaying(false); }} aria-label="从头开始"><RotateCcw size={16} /><span>重播</span></button>
+              </div>
+            </div>
+            <div className="step-strip-progress">
+              <div className="step-progress-track"><span style={{ width: `${steps.length > 1 ? stepIndex / (steps.length - 1) * 100 : 0}%` }} /></div>
+              <div className="step-progress-points">{steps.map((item, index) => <button key={`${index}-${item.title}`} className={`${index < stepIndex ? 'done' : ''} ${index === stepIndex ? 'current' : ''} ${item.fault ? 'fault-point' : ''}`} onClick={() => { setStepIndex(index); setPlaying(false); }} aria-label={`跳到第 ${index + 1} 步：${item.title}`} title={item.title}><i /><span>{String(index + 1).padStart(2, '0')}</span></button>)}</div>
+              <div className="step-strip-footer"><span>{playing ? `自动播放 · ${speed}×` : '点击步骤节点可直接跳转'}</span><div className="speed-row"><span>速度</span>{[0.75, 1, 1.5].map((value) => <button key={value} className={speed === value ? 'speed-selected' : ''} onClick={() => setSpeed(value)}>{value}×</button>)}</div></div>
+            </div>
+          </section>
+
           <div className={`content-grid mobile-${mobileTab}`}>
             <div className="visual-column">
               <div className="canvas-card">
-                <div className="canvas-toolbar"><div className="canvas-title"><span className="tiny-grid"><GitBranch size={13} /></span> CONTROL FLOW <span className="canvas-divider">/</span> <span>{fault ? 'FAULT INJECTION' : 'LIVE TOPOLOGY'}</span></div><div className="canvas-legend"><span><i className="legend-dot control-dot" />控制面</span><span><i className="legend-dot node-dot" />工作节点</span></div></div>
-                <FlowCanvas scenario={scenario} step={step} />
-                <div className="canvas-footer"><span><span className="pulse-dot" /> ACTIVE ROUTE</span><span>{String(stepIndex + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')} STEPS</span></div>
-              </div>
-
-              <div className="timeline-card">
-                <div className="timeline-top"><div><span className="timeline-kicker">EXECUTION TIMELINE</span><strong>{fault ? fault.name : '流程进度'}</strong></div><div className="timeline-controls">
-                  <button className="icon-button" onClick={previous} disabled={stepIndex === 0} aria-label="上一步"><ArrowLeft size={16} /></button>
-                  <button className="play-button" onClick={() => { if (stepIndex === steps.length - 1 && !playing) setStepIndex(0); setPlaying(!playing); }} aria-label={playing ? '暂停' : '播放'}>{playing ? <Pause size={15} /> : <Play size={15} fill="currentColor" />}</button>
-                  <button className="icon-button" onClick={next} disabled={stepIndex >= steps.length - 1} aria-label="下一步"><ArrowRight size={16} /></button>
-                  <button className="icon-button reset-button" onClick={() => { setStepIndex(0); setPlaying(false); }} aria-label="重播"><RotateCcw size={15} /></button>
-                </div></div>
-                <div className="timeline-track" role="slider" aria-label="流程步骤" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={stepIndex + 1}>
-                  <div className="timeline-progress" style={{ width: `${steps.length > 1 ? stepIndex / (steps.length - 1) * 100 : 0}%` }} />
-                  {steps.map((item, index) => <button key={`${index}-${item.title}`} className={`timeline-point ${index < stepIndex ? 'done' : ''} ${index === stepIndex ? 'current' : ''} ${item.fault ? 'fault-point' : ''}`} style={{ left: `${steps.length > 1 ? index / (steps.length - 1) * 100 : 0}%` }} onClick={() => { setStepIndex(index); setPlaying(false); }} aria-label={`第 ${index + 1} 步：${item.title}`}><span /></button>)}
-                </div>
-                <div className="timeline-labels"><span>START</span><span>{playing ? `播放速度 ${speed}×` : '点击节点跳转'}</span><span>COMPLETE</span></div>
-                <div className="speed-row"><span>播放速度</span>{[0.75, 1, 1.5].map((value) => <button key={value} className={speed === value ? 'speed-selected' : ''} onClick={() => setSpeed(value)}>{value}×</button>)}</div>
+                <div className="canvas-toolbar"><div className="canvas-title"><span className="tiny-grid"><GitBranch size={15} /></span><span>流程拓扑</span><span className="canvas-divider">·</span><span>{fault ? '故障模拟' : '组件调用顺序'}</span></div><div className="canvas-legend"><span><i className="legend-dot control-dot" />控制面</span><span><i className="legend-dot node-dot" />节点 / 工作负载</span></div></div>
+                <FlowCanvas scenario={scenario} step={step} onNodeClick={jumpToNode} />
+                <div className="canvas-footer"><span><span className="pulse-dot" /> 当前高亮：{step.actor}</span><span>{String(stepIndex + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</span></div>
               </div>
             </div>
 
             <aside className="learning-column">
-              <div className="step-card"><div className="step-card-top"><div className="step-counter">STEP <strong>{String(stepIndex + 1).padStart(2, '0')}</strong><span>/{String(steps.length).padStart(2, '0')}</span></div><span className={`step-state ${step.fault ? 'fault-state' : ''}`}><i />{step.fault ? 'FAULT' : 'IN PROGRESS'}</span></div>
-                <div className="step-heading"><div className="step-icon"><Sparkles size={17} /></div><div><h2>{step.title}</h2><div className="actor-label"><span>执行方</span>{step.actor}</div></div></div>
-                <div className="step-divider" />
-                <p className="step-detail">{step.detail}</p>
-                <div className="insight-box"><span className="insight-icon"><CircleAlert size={15} /></span><p><strong>学习要点</strong>{step.note}</p></div>
+              <div className="code-panel-heading"><div><span className="code-heading-icon"><Code2 size={17} /></span><div><strong>对应代码示例</strong><small>随当前流程步骤切换，可选择专题文件</small></div></div><span className="code-panel-step">STEP {String(stepIndex + 1).padStart(2, '0')}</span></div>
                 <CodeExamples scenario={scenario} step={step} activeCodeId={activeCodeId} onSelect={setActiveCodeId} />
-                <div className="step-nav"><button onClick={previous} disabled={stepIndex === 0}><ArrowLeft size={15} /> 上一步</button><button className="next-step" onClick={next} disabled={stepIndex === steps.length - 1}>下一步 <ArrowRight size={15} /></button></div>
-              </div>
 
               {scenario.faults.length > 0 && <div className="fault-card"><div className="fault-head"><div><span className="fault-kicker"><CircleAlert size={13} /> INTERACTIVE LAB</span><strong>故障注入</strong></div><span className="fault-count">{scenario.faults.length} CASES</span></div><p>选择一个场景，观察故障如何改变流程状态。</p><div className="fault-options">{scenario.faults.map((item) => <button key={item.id} className={`fault-option ${faultId === item.id ? 'fault-selected' : ''}`} onClick={() => faultId === item.id ? clearFault() : selectFault(item.id)}><span className="fault-option-icon"><CircleAlert size={14} /></span><span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronDown size={14} /></button>)}</div>{fault && <button className="clear-fault" onClick={clearFault}><X size={13} /> 返回正常流程</button>}</div>}
 
-              <div className="concept-card"><div className="concept-head"><span className="concept-icon"><Database size={14} /></span><strong>本专题组件</strong><span>{scenario.nodes.length} NODES</span></div><div className="concept-chips">{scenario.nodes.map((node) => <span key={node.id}>{node.label}</span>)}</div></div>
+              <div className="concept-card"><div className="concept-head"><span className="concept-icon"><Database size={16} /></span><strong>本流程涉及组件</strong><span>{scenario.nodes.length} 个</span></div><div className="concept-chips">{scenario.nodes.map((node) => <button key={node.id} onClick={() => jumpToNode(node.id)}>{node.label}</button>)}</div></div>
             </aside>
           </div>
           <footer className="page-footer"><span>Kubernetes 是声明式系统：控制器持续比较期望状态与实际状态，并通过 API 协调收敛。</span><a href="https://kubernetes.io/docs/concepts/overview/" target="_blank" rel="noreferrer">官方概念文档 <ArrowRight size={12} /></a></footer>
@@ -374,7 +385,7 @@ function CodeExamples({ scenario, step, activeCodeId, onSelect }: { scenario: Sc
   </section>;
 }
 
-function FlowCanvas({ scenario, step }: { scenario: Scenario; step: Step }) {
+function FlowCanvas({ scenario, step, onNodeClick }: { scenario: Scenario; step: Step; onNodeClick: (nodeId: string) => void }) {
   const positions = scenario.nodes.length >= 8
     ? scenario.nodes.map((_, i) => ({ x: [16, 50, 84][i % 3], y: [18, 50, 82][Math.floor(i / 3)] }))
     : scenario.nodes.length === 7
@@ -417,7 +428,7 @@ function FlowCanvas({ scenario, step }: { scenario: Scenario; step: Step }) {
         </g>;
       })}
     </svg>
-    {scenario.nodes.map((node, index) => { const Icon = node.icon; const isActive = activeNodes.includes(node.id); return <div key={`${node.id}-${index}`} className={`flow-node ${node.group ?? ''} ${isActive ? 'node-active' : ''}`} style={{ left: `${positions[index].x}%`, top: `${positions[index].y}%`, '--node-index': index } as React.CSSProperties}><span className="node-status"><i /></span><span className="node-icon"><Icon size={17} /></span><strong>{node.label}</strong><small>{node.sub}</small>{isActive && <span className="node-pulse" />}</div>; })}
+    {scenario.nodes.map((node, index) => { const Icon = node.icon; const isActive = activeNodes.includes(node.id); return <button key={`${node.id}-${index}`} type="button" className={`flow-node ${node.group ?? ''} ${isActive ? 'node-active' : ''}`} style={{ left: `${positions[index].x}%`, top: `${positions[index].y}%`, '--node-index': index } as React.CSSProperties} onClick={() => onNodeClick(node.id)} aria-label={`${node.label}：跳转到相关步骤`} title="点击查看相关步骤"><span className="node-status"><i /></span><span className="node-icon"><Icon size={19} /></span><strong>{node.label}</strong><small>{node.sub}</small>{isActive && <span className="node-pulse" />}</button>; })}
     <div className="canvas-watermark">DIRECTED TOPOLOGY / {scenario.edges.length} EDGES</div>
   </div>;
 }
