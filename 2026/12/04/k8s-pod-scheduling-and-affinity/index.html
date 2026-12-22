@@ -328,12 +328,12 @@
     
     
       <span class="meta-info-item post-word-count">
-        <i class="icon fas fa-file-word"></i>&nbsp;<span>748 字</span>
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>3.4k 字</span>
       </span>
     
     
       <span class="meta-info-item post-min2read">
-        <i class="icon fas fa-clock"></i>&nbsp;<span>3 分钟</span>
+        <i class="icon fas fa-clock"></i>&nbsp;<span>13 分钟</span>
       </span>
     
     
@@ -351,74 +351,180 @@
           
 
           
-            <p>这篇文章只讲一个问题：为什么 Pod 会落在某台节点，以及如何让调度结果符合资源、可用区和业务隔离要求。</p>
-<h2 id="1-调度发生在谁身上"><a href="#1-调度发生在谁身上" class="headerlink" title="1. 调度发生在谁身上"></a>1. 调度发生在谁身上</h2><p>调度器只负责把尚未绑定的 Pod 绑定到节点，不负责启动容器。节点上的 kubelet 收到绑定结果后，再拉取镜像并管理容器生命周期。</p>
+            <p>看到 <code>nodeAffinity</code>、<code>tolerations</code>、<code>topologySpreadConstraints</code> 这类 YAML 时，光记住字段名很难知道 Pod 最后会去哪。本文换一种方式：先看调度器如何做决定，再用一个三副本订单服务，从节点标签、资源请求一路配置到跨可用区分布。每段配置都说明“谁在选谁、字段是什么意思、写错会发生什么”。</p>
+<h2 id="1-先建立一个调度画面"><a href="#1-先建立一个调度画面" class="headerlink" title="1. 先建立一个调度画面"></a>1. 先建立一个调度画面</h2><p>假设集群有几台 worker 节点，分布在不同可用区。我们提交一个 Deployment，Deployment 创建 Pod；调度器为每个尚未分配节点的 Pod 找一台合适的机器。它不负责拉镜像或启动容器，这些工作由目标节点上的 kubelet 完成。</p>
 <div class="mermaid">
 flowchart LR
-    API[kube-apiserver] --> S[kube-scheduler]
-    S -->|过滤不合适节点| F[候选节点]
-    F -->|打分并选址| B[绑定到目标节点]
-    B --> K[kubelet]
-    K --> C[启动容器]
+    U[提交 Deployment] --> D[Deployment 创建 Pod]
+    D --> S[kube-scheduler]
+    S --> F[过滤：资源和硬规则是否满足]
+    F -->|留下候选节点| R[打分：哪个节点更合适]
+    R --> B[绑定 Pod 到节点]
+    B --> K[kubelet 拉镜像并启动容器]
 </div>
 
-<p>调度器先过滤不满足条件的节点，再为候选节点打分。常见约束包括：CPU 和内存是否充足、节点亲和性、污点与容忍度、拓扑打散、PVC 是否能挂载等。</p>
-<h2 id="2-requests-和-limits"><a href="#2-requests-和-limits" class="headerlink" title="2. requests 和 limits"></a>2. requests 和 limits</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">resources:</span></span><br><span class="line">  <span class="attr">requests:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">250m</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">256Mi</span></span><br><span class="line">  <span class="attr">limits:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">512Mi</span></span><br></pre></td></tr></table></figure>
+<p>可以把调度记成两步：</p>
+<ol>
+<li><strong>过滤</strong>：节点资源不足、标签不匹配、污点未容忍等，都会让节点出局。</li>
+<li><strong>打分</strong>：对剩余节点按偏好打分，选一个更合适的。软规则只影响“更想去哪”，不是承诺。</li>
+</ol>
+<p>如果没有额外规则，调度器会根据资源和内置策略做安排。只有当业务确实有“必须去哪”或“最好分散”的要求时，才需要加约束。</p>
+<h2 id="2-第一件事：看懂资源请求"><a href="#2-第一件事：看懂资源请求" class="headerlink" title="2. 第一件事：看懂资源请求"></a>2. 第一件事：看懂资源请求</h2><p>调度器会先看 Pod 的 <code>requests</code>，判断节点是否还有足够的可分配资源。这里的判断不是看 <code>kubectl top</code> 此刻的瞬时使用量，而是根据节点可分配资源和已调度 Pod 的 requests 做账。</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">resources:</span></span><br><span class="line">  <span class="attr">requests:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">250m</span>       <span class="comment"># 请求 0.25 个 CPU 核，m 是 millicpu</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">256Mi</span>   <span class="comment"># 请求 256 MiB 内存</span></span><br><span class="line">  <span class="attr">limits:</span></span><br><span class="line">    <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span>        <span class="comment"># CPU 使用上限为 1 核；超出时通常会被节流</span></span><br><span class="line">    <span class="attr">memory:</span> <span class="string">512Mi</span>   <span class="comment"># 内存上限；超过后容器可能被 OOMKilled</span></span><br></pre></td></tr></table></figure>
 
-<p><code>requests</code> 是调度器判断资源是否足够的依据；<code>limits</code> 是运行时约束。CPU 超限会被节流，内存超限可能触发 OOMKilled。</p>
-<p>检查资源与调度状态：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get pod -o wide</span><br><span class="line">kubectl describe pod &lt;pod-name&gt;</span><br><span class="line">kubectl top pod</span><br><span class="line">kubectl top node</span><br></pre></td></tr></table></figure>
+<ul>
+<li><code>requests</code> 主要回答“调度时至少要给我预留多少资源”。requests 过大，即使实际使用很少，也可能让 Pod 无法装进任何节点。</li>
+<li><code>limits</code> 主要回答“运行时最多能用多少”。CPU 达到 limit 通常表现为节流；内存超过 limit 则可能被内核终止。</li>
+<li><code>250m</code> 等于四分之一个 CPU 核；<code>1</code> 个 CPU 等于 <code>1000m</code>。<code>Mi</code> 是二进制单位，和 <code>M</code> 不一样。</li>
+</ul>
+<p>所以，节点上看起来“还有空闲内存”，不一定意味着 Pod 能调度进去：还要看 requests 账面是否装得下，以及其他硬约束是否通过。</p>
+<h2 id="3-最简单的规则：nodeSelector"><a href="#3-最简单的规则：nodeSelector" class="headerlink" title="3. 最简单的规则：nodeSelector"></a>3. 最简单的规则：nodeSelector</h2><p>Kubernetes 节点本身带有标签。比如，管理员给有 SSD 的节点加上 <code>disk=ssd</code>：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-a disk=ssd</span><br><span class="line">kubectl get nodes -L disk</span><br></pre></td></tr></table></figure>
 
-<p>如果 Pod 长时间是 <code>Pending</code>，优先看 Events 中的 <code>FailedScheduling</code>，不要只看容器日志。</p>
-<h2 id="3-nodeSelector"><a href="#3-nodeSelector" class="headerlink" title="3. nodeSelector"></a>3. nodeSelector</h2><p>最简单的节点约束是标签选择：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">nodeSelector:</span></span><br><span class="line">    <span class="attr">disktype:</span> <span class="string">ssd</span></span><br></pre></td></tr></table></figure>
+<p>Pod 中这样写：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">nodeSelector:</span></span><br><span class="line">    <span class="attr">disk:</span> <span class="string">ssd</span>  <span class="comment"># 只接受同时带有 disk=ssd 标签的节点</span></span><br></pre></td></tr></table></figure>
 
-<p>节点先打标签：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-1 disktype=ssd</span><br></pre></td></tr></table></figure>
+<p><code>nodeSelector</code> 是硬条件：没有匹配节点，Pod 就会留在 <code>Pending</code>。它适合简单的“必须选有某种标签的机器”，但只能做精确的键值匹配，没有“优先但不强制”等表达。</p>
+<h2 id="4-节点亲和性：必须满足还是尽量满足"><a href="#4-节点亲和性：必须满足还是尽量满足" class="headerlink" title="4. 节点亲和性：必须满足还是尽量满足"></a>4. 节点亲和性：必须满足还是尽量满足</h2><p><code>nodeAffinity</code> 根据<strong>节点标签</strong>选择节点，是 <code>nodeSelector</code> 的增强版。字段名很长，先拆成两部分看：</p>
+<ul>
+<li><code>requiredDuringSchedulingIgnoredDuringExecution</code>：调度时必须满足；不满足就不安排。这里的 <code>IgnoredDuringExecution</code> 表示 Pod 已经运行后，节点标签后来改变，不会因此自动把 Pod 踢走或重调度。</li>
+<li><code>preferredDuringSchedulingIgnoredDuringExecution</code>：调度器尽量满足；找不到匹配节点仍可安排到别处。</li>
+</ul>
+<p>下面表示“必须在 Linux 节点上运行；如果有 SSD 节点，优先选 SSD”：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">affinity:</span></span><br><span class="line">  <span class="attr">nodeAffinity:</span></span><br><span class="line">    <span class="comment"># 硬条件：不满足时，这台节点直接被过滤掉</span></span><br><span class="line">    <span class="attr">requiredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">      <span class="attr">nodeSelectorTerms:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">matchExpressions:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">kubernetes.io/os</span></span><br><span class="line">              <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">              <span class="attr">values:</span></span><br><span class="line">                <span class="bullet">-</span> <span class="string">linux</span></span><br><span class="line">    <span class="comment"># 软条件：匹配到 disk=ssd 的节点会得到偏好分，但不是保证</span></span><br><span class="line">    <span class="attr">preferredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">weight:</span> <span class="number">80</span>  <span class="comment"># 1 到 100；数值越大，这条偏好影响越大</span></span><br><span class="line">        <span class="attr">preference:</span></span><br><span class="line">          <span class="attr">matchExpressions:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">disk</span></span><br><span class="line">              <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">              <span class="attr">values:</span></span><br><span class="line">                <span class="bullet">-</span> <span class="string">ssd</span></span><br></pre></td></tr></table></figure>
 
-<p>标签不匹配时，Pod 不会进入运行状态，而会停在 <code>Pending</code>。</p>
-<h2 id="4-节点亲和性"><a href="#4-节点亲和性" class="headerlink" title="4. 节点亲和性"></a>4. 节点亲和性</h2><p>需要软约束或更复杂表达时使用节点亲和性：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">affinity:</span></span><br><span class="line">    <span class="attr">nodeAffinity:</span></span><br><span class="line">      <span class="attr">preferredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">weight:</span> <span class="number">80</span></span><br><span class="line">          <span class="attr">preference:</span></span><br><span class="line">            <span class="attr">matchExpressions:</span></span><br><span class="line">              <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">                <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">                <span class="attr">values:</span></span><br><span class="line">                  <span class="bullet">-</span> <span class="string">zone-a</span></span><br></pre></td></tr></table></figure>
-
-<p><code>required...</code> 是调度必须满足的硬约束；<code>preferred...</code> 是尽量满足的软约束。已运行的 Pod 不会因为节点亲和性后来发生变化而立即重调度。</p>
-<h2 id="5-污点与容忍度"><a href="#5-污点与容忍度" class="headerlink" title="5. 污点与容忍度"></a>5. 污点与容忍度</h2><p>污点加在节点上，容忍度声明在 Pod 上：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl taint nodes worker-1 dedicated=orders:NoSchedule</span><br></pre></td></tr></table></figure>
-
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">tolerations:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">dedicated</span></span><br><span class="line">      <span class="attr">operator:</span> <span class="string">Equal</span></span><br><span class="line">      <span class="attr">value:</span> <span class="string">orders</span></span><br><span class="line">      <span class="attr">effect:</span> <span class="string">NoSchedule</span></span><br></pre></td></tr></table></figure>
-
-<p>容忍度表示允许调度，不表示必须调度。专用节点通常还要配合 <code>nodeSelector</code> 或节点亲和性使用。</p>
-<h2 id="6-Pod-分布与拓扑打散"><a href="#6-Pod-分布与拓扑打散" class="headerlink" title="6. Pod 分布与拓扑打散"></a>6. Pod 分布与拓扑打散</h2><p>三副本副本不要全部落在同一个可用区：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">topologySpreadConstraints:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">maxSkew:</span> <span class="number">1</span></span><br><span class="line">      <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">      <span class="attr">whenUnsatisfiable:</span> <span class="string">DoNotSchedule</span></span><br><span class="line">      <span class="attr">labelSelector:</span></span><br><span class="line">        <span class="attr">matchLabels:</span></span><br><span class="line">          <span class="attr">app:</span> <span class="string">orders</span></span><br></pre></td></tr></table></figure>
-
-<p><code>DoNotSchedule</code> 是硬约束，某些情况下会阻止扩容；<code>ScheduleAnyway</code> 则尽量满足约束，但允许兜底调度。</p>
-<h2 id="7-调度排障清单"><a href="#7-调度排障清单" class="headerlink" title="7. 调度排障清单"></a>7. 调度排障清单</h2><table>
+<p>读表达式时可以这样理解：<code>key</code> 是检查哪个标签，<code>operator: In</code> 是标签值要落在 <code>values</code> 列表中。一个 <code>matchExpressions</code> 里的多条表达式要<strong>同时</strong>满足；多个 <code>nodeSelectorTerms</code> 之间是“满足其中一组即可”。如果同时写了 <code>nodeSelector</code> 和 <code>nodeAffinity</code>，两者都必须满足。</p>
+<p>常见 operator：</p>
+<table>
 <thead>
 <tr>
-<th>现象</th>
-<th>优先检查</th>
+<th>operator</th>
+<th>含义</th>
+<th>例子</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Pod 一直 Pending</td>
-<td>Events、节点资源、亲和性、污点、PVC</td>
+<td><code>In</code></td>
+<td>标签存在且值在列表中</td>
+<td><code>disk</code> 是 <code>ssd</code> 或 <code>nvme</code></td>
 </tr>
 <tr>
-<td>明明资源充足却 Pending</td>
-<td>nodeSelector、污点、拓扑约束、准入策略</td>
+<td><code>NotIn</code></td>
+<td>标签值不在列表中</td>
+<td>排除 <code>pool=spot</code></td>
 </tr>
 <tr>
-<td>副本集中在一台节点</td>
-<td>镜像本地性、拓扑打散、节点评分、污点</td>
+<td><code>Exists</code></td>
+<td>只要求标签键存在</td>
+<td>节点有 <code>gpu</code> 这个标签即可</td>
 </tr>
 <tr>
-<td>挂载导致调度失败</td>
-<td>PVC 状态、StorageClass、卷的访问模式</td>
+<td><code>DoesNotExist</code></td>
+<td>要求标签键不存在</td>
+<td>节点不能带 <code>maintenance</code> 标签</td>
 </tr>
 </tbody></table>
-<h2 id="8-参考文档"><a href="#8-参考文档" class="headerlink" title="8. 参考文档"></a>8. 参考文档</h2><ul>
-<li>Kubernetes 官方文档：Assigning Pods to Nodes — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/" >https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/<i class="fas fa-external-link-alt"></i></a></li>
+<p><code>weight</code> 不是百分比，也不是“80% 的 Pod 去 SSD”。它是偏好打分的一部分，最终选址还会结合调度器的其他分数。</p>
+<h2 id="5-Pod-亲和与反亲和：根据其他-Pod-的位置做决定"><a href="#5-Pod-亲和与反亲和：根据其他-Pod-的位置做决定" class="headerlink" title="5. Pod 亲和与反亲和：根据其他 Pod 的位置做决定"></a>5. Pod 亲和与反亲和：根据其他 Pod 的位置做决定</h2><p>上面的节点亲和性看的是“节点有什么标签”。Pod 亲和性看的是“其他 Pod 在哪里”：</p>
+<ul>
+<li><code>podAffinity</code>：倾向或要求和匹配的 Pod 靠近，例如让 Web Pod 与 Redis Pod 尽量处在同一可用区，减少跨区通信。</li>
+<li><code>podAntiAffinity</code>：倾向或要求和匹配的 Pod 分开，例如避免同一服务的副本落到同一台机器。</li>
+</ul>
+<p>片段示例：让 <code>app=frontend</code> 的 Pod 尽量和 <code>app=redis</code> 在同一个可用区。这里的“同一个”由 <code>topologyKey</code> 指定：节点上该标签值相同，就视为同一个拓扑域。</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">affinity:</span></span><br><span class="line">  <span class="attr">podAffinity:</span></span><br><span class="line">    <span class="comment"># preferred 是软规则：没有 Redis 的可用区仍可作为兜底</span></span><br><span class="line">    <span class="attr">preferredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">weight:</span> <span class="number">70</span></span><br><span class="line">        <span class="attr">podAffinityTerm:</span></span><br><span class="line">          <span class="attr">labelSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">app:</span> <span class="string">redis</span>  <span class="comment"># 找已有的、标签为 app=redis 的 Pod</span></span><br><span class="line">          <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span>  <span class="comment"># 按可用区判断“靠近”</span></span><br></pre></td></tr></table></figure>
+
+<p>若把它改成 <code>requiredDuringSchedulingIgnoredDuringExecution</code>，就变成硬规则：没有任何可用区已有匹配的 Redis Pod，frontend 就可能一直 <code>Pending</code>。不要只看到 <code>podAffinity</code> 就理解成“在同一台机器”——到底按节点还是按可用区，取决于 <code>topologyKey</code>，比如 <code>kubernetes.io/hostname</code> 才是按主机名分组。</p>
+<p>Pod 反亲和性用类似结构，字段名是 <code>podAntiAffinity</code>。它能让副本彼此远离；如果使用硬反亲和要求每台机器最多一个副本，那么三副本至少需要三台符合条件的节点，否则剩余副本无法调度。集群很大时，Pod 间亲和计算成本也更高；简单的副本均匀分布通常优先考虑第 7 节的拓扑打散。</p>
+<h2 id="6-污点与容忍度：节点说“不欢迎”，Pod-申请通行"><a href="#6-污点与容忍度：节点说“不欢迎”，Pod-申请通行" class="headerlink" title="6. 污点与容忍度：节点说“不欢迎”，Pod 申请通行"></a>6. 污点与容忍度：节点说“不欢迎”，Pod 申请通行</h2><p>污点加在<strong>节点</strong>上，用来排斥没有对应容忍度的 Pod；容忍度写在<strong>Pod</strong> 上，表示它可以接受这个污点。可以把它记作门禁：节点挂门禁，Pod 带通行条件。</p>
+<p>例如，把 <code>worker-a</code> 作为订单服务专用节点：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-a dedicated=orders</span><br><span class="line">kubectl taint node worker-a dedicated=orders:NoSchedule</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>dedicated=orders</code> 是标签，可供 <code>nodeSelector</code> &#x2F; 节点亲和性选中。</li>
+<li><code>dedicated=orders:NoSchedule</code> 是污点。没有匹配容忍度的新 Pod 不会被调度到这台节点。</li>
+</ul>
+<p>Pod 的容忍度这样写：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">tolerations:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">dedicated</span>       <span class="comment"># 要匹配的污点键</span></span><br><span class="line">    <span class="attr">operator:</span> <span class="string">Equal</span>      <span class="comment"># 要求键和值都相同</span></span><br><span class="line">    <span class="attr">value:</span> <span class="string">orders</span>        <span class="comment"># 对应 dedicated=orders</span></span><br><span class="line">    <span class="attr">effect:</span> <span class="string">NoSchedule</span>   <span class="comment"># 对应污点的效果</span></span><br></pre></td></tr></table></figure>
+
+<p>容易误解的一点：<strong>容忍不等于选择</strong>。它只让 Pod 有资格去这台节点，并不保证会去；Pod 仍可能被安排到其他普通节点。如果目标是“只用专用节点”，还要加节点标签选择，例如：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">nodeSelector:</span></span><br><span class="line">  <span class="attr">dedicated:</span> <span class="string">orders</span>  <span class="comment"># 选择专用节点</span></span><br></pre></td></tr></table></figure>
+
+<p><code>NoSchedule</code> 影响新调度，不会驱逐已经在节点上运行的 Pod。<code>NoExecute</code> 除了影响新 Pod，还会驱逐不容忍该污点的已有 Pod。初学时先掌握这两种差别即可。</p>
+<h2 id="7-拓扑打散：让副本分布在不同可用区"><a href="#7-拓扑打散：让副本分布在不同可用区" class="headerlink" title="7. 拓扑打散：让副本分布在不同可用区"></a>7. 拓扑打散：让副本分布在不同可用区</h2><p>假设订单服务有三个副本，集群横跨 <code>zone-a</code> 和 <code>zone-b</code>。<code>topologySpreadConstraints</code> 可限制同一工作负载在拓扑域之间的不均衡程度：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">topologySpreadConstraints:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">maxSkew:</span> <span class="number">1</span>  <span class="comment"># 允许的最大副本数差距为 1</span></span><br><span class="line">    <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span>  <span class="comment"># 按节点上的 zone 标签分组</span></span><br><span class="line">    <span class="attr">whenUnsatisfiable:</span> <span class="string">DoNotSchedule</span>  <span class="comment"># 无法满足时宁可 Pending，也不违反规则</span></span><br><span class="line">    <span class="attr">labelSelector:</span></span><br><span class="line">      <span class="attr">matchLabels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 统计哪些已有 Pod；必须和下面 template 的标签对上</span></span><br></pre></td></tr></table></figure>
+
+<p>逐字段读：</p>
+<ul>
+<li><code>topologyKey</code> 取自<strong>节点标签</strong>；同一个标签值是一组，例如同一可用区。</li>
+<li><code>labelSelector</code> 选出要一起统计的<strong>已有 Pod</strong>。Deployment 模板必须给 Pod 打上 <code>app: orders</code>，否则打散统计对象就不是你以为的那些副本。</li>
+<li><code>maxSkew: 1</code> 约束各可用区之间的数量差，目标是尽量均衡；不是承诺每个区恰好一个 Pod。</li>
+<li><code>DoNotSchedule</code> 是硬约束，可能使扩容 Pod 停留在 <code>Pending</code>。换成 <code>ScheduleAnyway</code> 后，调度器会优先选择能改善均衡的节点，但必要时仍会安排到其他位置。</li>
+</ul>
+<p>所有约束会一起生效。比如节点亲和性只允许某个区、另一个区又没有符合条件的节点，再叠加 <code>DoNotSchedule</code>，就可能没有任何合法位置。拓扑键也必须在相关节点上正确设置；缺少 <code>topology.kubernetes.io/zone</code> 标签的节点不会成为这个约束的有效拓扑域。</p>
+<h2 id="8-跟着做：给三副本订单服务配置调度"><a href="#8-跟着做：给三副本订单服务配置调度" class="headerlink" title="8. 跟着做：给三副本订单服务配置调度"></a>8. 跟着做：给三副本订单服务配置调度</h2><p>现在把前面的概念合起来。目标是：</p>
+<ol>
+<li>订单服务运行三个副本，每个副本请求 <code>200m</code> CPU 和 <code>256Mi</code> 内存。</li>
+<li>优先选 SSD 节点，但没有 SSD 时允许回退。</li>
+<li>三个副本尽量均匀地分布在可用区；若严格均衡做不到，就不强行破坏规则。</li>
+</ol>
+<h3 id="8-1-先检查节点条件"><a href="#8-1-先检查节点条件" class="headerlink" title="8.1 先检查节点条件"></a>8.1 先检查节点条件</h3><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get nodes -L topology.kubernetes.io/zone,disk</span><br></pre></td></tr></table></figure>
+
+<p>确认 worker 节点具有可用区标签，并为 SSD 节点添加 <code>disk=ssd</code>。以下命令里的节点名需要换成你集群中的真实节点：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-a disk=ssd</span><br><span class="line">kubectl label node worker-b disk=ssd</span><br><span class="line">kubectl create namespace prod</span><br></pre></td></tr></table></figure>
+
+<p>假设 <code>worker-a</code>、<code>worker-b</code> 分布在两个可用区，且两个区都有可用于该 Pod 的节点。若集群只有一个可用区，或者某个拓扑域没有符合其他条件的节点，后面的硬打散约束可能让 Pod 无法调度。</p>
+<h3 id="8-2-阅读完整-Deployment"><a href="#8-2-阅读完整-Deployment" class="headerlink" title="8.2 阅读完整 Deployment"></a>8.2 阅读完整 Deployment</h3><p>将下面内容保存为 <code>orders-scheduling.yaml</code>，把镜像换成你自己的有效镜像：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">apps/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Deployment</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">replicas:</span> <span class="number">3</span>  <span class="comment"># Deployment 期望维持三个 Pod 副本</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 必须和 template.metadata.labels 匹配</span></span><br><span class="line">  <span class="attr">template:</span></span><br><span class="line">    <span class="attr">metadata:</span></span><br><span class="line">      <span class="attr">labels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 供 Deployment 识别，也供拓扑打散统计</span></span><br><span class="line">    <span class="attr">spec:</span></span><br><span class="line">      <span class="attr">affinity:</span></span><br><span class="line">        <span class="attr">nodeAffinity:</span></span><br><span class="line">          <span class="comment"># 硬条件：只考虑 Linux 节点；不满足就不能运行</span></span><br><span class="line">          <span class="attr">requiredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">            <span class="attr">nodeSelectorTerms:</span></span><br><span class="line">              <span class="bullet">-</span> <span class="attr">matchExpressions:</span></span><br><span class="line">                  <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">kubernetes.io/os</span></span><br><span class="line">                    <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">                    <span class="attr">values:</span></span><br><span class="line">                      <span class="bullet">-</span> <span class="string">linux</span></span><br><span class="line">          <span class="comment"># 软条件：优先 SSD，但没有 SSD 节点时仍可回退</span></span><br><span class="line">          <span class="attr">preferredDuringSchedulingIgnoredDuringExecution:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">weight:</span> <span class="number">80</span></span><br><span class="line">              <span class="attr">preference:</span></span><br><span class="line">                <span class="attr">matchExpressions:</span></span><br><span class="line">                  <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">disk</span></span><br><span class="line">                    <span class="attr">operator:</span> <span class="string">In</span></span><br><span class="line">                    <span class="attr">values:</span></span><br><span class="line">                      <span class="bullet">-</span> <span class="string">ssd</span></span><br><span class="line">      <span class="attr">topologySpreadConstraints:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">maxSkew:</span> <span class="number">1</span></span><br><span class="line">          <span class="attr">topologyKey:</span> <span class="string">topology.kubernetes.io/zone</span></span><br><span class="line">          <span class="attr">whenUnsatisfiable:</span> <span class="string">DoNotSchedule</span></span><br><span class="line">          <span class="attr">labelSelector:</span></span><br><span class="line">            <span class="attr">matchLabels:</span></span><br><span class="line">              <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 对应 template.labels；否则无法正确统计本服务副本</span></span><br><span class="line">      <span class="attr">containers:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">          <span class="attr">image:</span> <span class="string">registry.example.com/orders:v1.0.0</span>  <span class="comment"># 替换成你的镜像</span></span><br><span class="line">          <span class="attr">resources:</span></span><br><span class="line">            <span class="attr">requests:</span></span><br><span class="line">              <span class="attr">cpu:</span> <span class="string">200m</span></span><br><span class="line">              <span class="attr">memory:</span> <span class="string">256Mi</span></span><br><span class="line">            <span class="attr">limits:</span></span><br><span class="line">              <span class="attr">cpu:</span> <span class="string">&quot;1&quot;</span></span><br><span class="line">              <span class="attr">memory:</span> <span class="string">512Mi</span></span><br></pre></td></tr></table></figure>
+
+<p>观察调度结果：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl apply -f orders-scheduling.yaml</span><br><span class="line">kubectl get pods -n prod -l app=orders -o wide</span><br></pre></td></tr></table></figure>
+
+<p><code>-o wide</code> 会显示每个 Pod 所在的 NODE。三个副本应分布在符合规则的节点上，并在可用区之间尽量保持数量差不超过 1。由于 SSD 是偏好而不是硬条件，某个副本未必一定选中 SSD；节点资源、当前 Pod 分布和其他调度规则也会影响最终选择。</p>
+<h3 id="8-3-可选：把订单服务限定到专用节点池"><a href="#8-3-可选：把订单服务限定到专用节点池" class="headerlink" title="8.3 可选：把订单服务限定到专用节点池"></a>8.3 可选：把订单服务限定到专用节点池</h3><p>若不只是“优先 SSD”，而是要严格使用专用节点，先给那组节点同时加标签和污点：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl label node worker-a dedicated=orders</span><br><span class="line">kubectl taint node worker-a dedicated=orders:NoSchedule</span><br></pre></td></tr></table></figure>
+
+<p>然后在上面 Deployment 的 <code>spec.template.spec</code> 中同时加入下面两个字段：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">nodeSelector:</span></span><br><span class="line">  <span class="attr">dedicated:</span> <span class="string">orders</span>  <span class="comment"># 选择专用节点：不能只写 toleration</span></span><br><span class="line"><span class="attr">tolerations:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">key:</span> <span class="string">dedicated</span></span><br><span class="line">    <span class="attr">operator:</span> <span class="string">Equal</span></span><br><span class="line">    <span class="attr">value:</span> <span class="string">orders</span></span><br><span class="line">    <span class="attr">effect:</span> <span class="string">NoSchedule</span>  <span class="comment"># 允许通过该节点的门禁</span></span><br></pre></td></tr></table></figure>
+
+<p>这时必须确认所有目标专用节点都具有正确标签、污点，并且可用区标签齐全。只加 <code>tolerations</code> 会“允许进入”，但不会“只去那里”；只加 <code>nodeSelector</code> 而没容忍对应污点，也进不去。</p>
+<h2 id="9-Pod-为什么一直-Pending：按事件查"><a href="#9-Pod-为什么一直-Pending：按事件查" class="headerlink" title="9. Pod 为什么一直 Pending：按事件查"></a>9. Pod 为什么一直 Pending：按事件查</h2><p>调度失败先看事件，不要先看容器日志——Pod 尚未被安排到节点时，容器可能根本还没启动：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl describe pod -n prod &lt;pod-name&gt;</span><br><span class="line">kubectl get events -n prod --sort-by=.lastTimestamp</span><br><span class="line">kubectl describe node &lt;node-name&gt;</span><br></pre></td></tr></table></figure>
+
+<p><code>describe pod</code> 底部的 Events 常会出现 <code>FailedScheduling</code>，并给出类似“资源不足”“不符合 node affinity”“有未容忍污点”“拓扑约束不满足”的原因。再按原因检查：</p>
+<table>
+<thead>
+<tr>
+<th>事件线索</th>
+<th>检查方向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Insufficient cpu</code> &#x2F; <code>Insufficient memory</code></td>
+<td>降低 requests、扩容节点或检查其他 Pod 的 requests</td>
+</tr>
+<tr>
+<td><code>didn&#39;t match Pod&#39;s node affinity/selector</code></td>
+<td>对照 Pod 条件检查节点标签拼写和值</td>
+</tr>
+<tr>
+<td><code>untolerated taint</code></td>
+<td>确认是否应该容忍该污点；不要为了消除报错而盲目容忍所有污点</td>
+</tr>
+<tr>
+<td><code>topology spread constraint</code></td>
+<td>检查可用区标签、selector、可用域数量和其他硬约束是否冲突</td>
+</tr>
+<tr>
+<td>PVC &#x2F; volume 相关提示</td>
+<td>检查 PVC、StorageClass 和卷拓扑；存储本身也会影响调度</td>
+</tr>
+</tbody></table>
+<p>最有效的排查顺序是：先读 <code>FailedScheduling</code> 原文，再逐项核对资源、节点标签、污点&#x2F;容忍度、Pod 拓扑规则和存储。别同时随意改很多 YAML，否则很难知道是哪条规则起作用。</p>
+<h2 id="10-参考文档"><a href="#10-参考文档" class="headerlink" title="10. 参考文档"></a>10. 参考文档</h2><ul>
+<li>Kubernetes 官方文档：Assigning Pods to Nodes（nodeSelector、节点亲和性、Pod 亲和性与反亲和性）— <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/" >https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/<i class="fas fa-external-link-alt"></i></a></li>
 <li>Kubernetes 官方文档：Taints and Tolerations — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" >https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/<i class="fas fa-external-link-alt"></i></a></li>
 <li>Kubernetes 官方文档：Pod Topology Spread Constraints — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/" >https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Managing Resources for Containers — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" >https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/<i class="fas fa-external-link-alt"></i></a></li>
 </ul>
 
           
@@ -516,7 +622,7 @@ flowchart LR
       <div class="pc-post-toc right-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%B0%83%E5%BA%A6%E5%8F%91%E7%94%9F%E5%9C%A8%E8%B0%81%E8%BA%AB%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 调度发生在谁身上</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-requests-%E5%92%8C-limits"><span class="nav-number">2.</span> <span class="nav-text">2. requests 和 limits</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-nodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6"><span class="nav-number">5.</span> <span class="nav-text">5. 污点与容忍度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-Pod-%E5%88%86%E5%B8%83%E4%B8%8E%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3"><span class="nav-number">6.</span> <span class="nav-text">6. Pod 分布与拓扑打散</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E8%B0%83%E5%BA%A6%E6%8E%92%E9%9A%9C%E6%B8%85%E5%8D%95"><span class="nav-number">7.</span> <span class="nav-text">7. 调度排障清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E5%BB%BA%E7%AB%8B%E4%B8%80%E4%B8%AA%E8%B0%83%E5%BA%A6%E7%94%BB%E9%9D%A2"><span class="nav-number">1.</span> <span class="nav-text">1. 先建立一个调度画面</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E7%9C%8B%E6%87%82%E8%B5%84%E6%BA%90%E8%AF%B7%E6%B1%82"><span class="nav-number">2.</span> <span class="nav-text">2. 第一件事：看懂资源请求</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E6%9C%80%E7%AE%80%E5%8D%95%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%9AnodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. 最简单的规则：nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7%EF%BC%9A%E5%BF%85%E9%A1%BB%E6%BB%A1%E8%B6%B3%E8%BF%98%E6%98%AF%E5%B0%BD%E9%87%8F%E6%BB%A1%E8%B6%B3"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性：必须满足还是尽量满足</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-Pod-%E4%BA%B2%E5%92%8C%E4%B8%8E%E5%8F%8D%E4%BA%B2%E5%92%8C%EF%BC%9A%E6%A0%B9%E6%8D%AE%E5%85%B6%E4%BB%96-Pod-%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%81%9A%E5%86%B3%E5%AE%9A"><span class="nav-number">5.</span> <span class="nav-text">5. Pod 亲和与反亲和：根据其他 Pod 的位置做决定</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6%EF%BC%9A%E8%8A%82%E7%82%B9%E8%AF%B4%E2%80%9C%E4%B8%8D%E6%AC%A2%E8%BF%8E%E2%80%9D%EF%BC%8CPod-%E7%94%B3%E8%AF%B7%E9%80%9A%E8%A1%8C"><span class="nav-number">6.</span> <span class="nav-text">6. 污点与容忍度：节点说“不欢迎”，Pod 申请通行</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3%EF%BC%9A%E8%AE%A9%E5%89%AF%E6%9C%AC%E5%88%86%E5%B8%83%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%8F%AF%E7%94%A8%E5%8C%BA"><span class="nav-number">7.</span> <span class="nav-text">7. 拓扑打散：让副本分布在不同可用区</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E8%B7%9F%E7%9D%80%E5%81%9A%EF%BC%9A%E7%BB%99%E4%B8%89%E5%89%AF%E6%9C%AC%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E8%B0%83%E5%BA%A6"><span class="nav-number">8.</span> <span class="nav-text">8. 跟着做：给三副本订单服务配置调度</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E5%85%88%E6%A3%80%E6%9F%A5%E8%8A%82%E7%82%B9%E6%9D%A1%E4%BB%B6"><span class="nav-number">8.1.</span> <span class="nav-text">8.1 先检查节点条件</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E9%98%85%E8%AF%BB%E5%AE%8C%E6%95%B4-Deployment"><span class="nav-number">8.2.</span> <span class="nav-text">8.2 阅读完整 Deployment</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E5%8F%AF%E9%80%89%EF%BC%9A%E6%8A%8A%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1%E9%99%90%E5%AE%9A%E5%88%B0%E4%B8%93%E7%94%A8%E8%8A%82%E7%82%B9%E6%B1%A0"><span class="nav-number">8.3.</span> <span class="nav-text">8.3 可选：把订单服务限定到专用节点池</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-Pod-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%80%E7%9B%B4-Pending%EF%BC%9A%E6%8C%89%E4%BA%8B%E4%BB%B6%E6%9F%A5"><span class="nav-number">9.</span> <span class="nav-text">9. Pod 为什么一直 Pending：按事件查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">10.</span> <span class="nav-text">10. 参考文档</span></a></li></ol>
   </div>
 </div>
 
@@ -691,7 +797,7 @@ flowchart LR
       <div class="tablet-post-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%B0%83%E5%BA%A6%E5%8F%91%E7%94%9F%E5%9C%A8%E8%B0%81%E8%BA%AB%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 调度发生在谁身上</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-requests-%E5%92%8C-limits"><span class="nav-number">2.</span> <span class="nav-text">2. requests 和 limits</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-nodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6"><span class="nav-number">5.</span> <span class="nav-text">5. 污点与容忍度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-Pod-%E5%88%86%E5%B8%83%E4%B8%8E%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3"><span class="nav-number">6.</span> <span class="nav-text">6. Pod 分布与拓扑打散</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E8%B0%83%E5%BA%A6%E6%8E%92%E9%9A%9C%E6%B8%85%E5%8D%95"><span class="nav-number">7.</span> <span class="nav-text">7. 调度排障清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">8.</span> <span class="nav-text">8. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E5%BB%BA%E7%AB%8B%E4%B8%80%E4%B8%AA%E8%B0%83%E5%BA%A6%E7%94%BB%E9%9D%A2"><span class="nav-number">1.</span> <span class="nav-text">1. 先建立一个调度画面</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E7%9C%8B%E6%87%82%E8%B5%84%E6%BA%90%E8%AF%B7%E6%B1%82"><span class="nav-number">2.</span> <span class="nav-text">2. 第一件事：看懂资源请求</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E6%9C%80%E7%AE%80%E5%8D%95%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%9AnodeSelector"><span class="nav-number">3.</span> <span class="nav-text">3. 最简单的规则：nodeSelector</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E8%8A%82%E7%82%B9%E4%BA%B2%E5%92%8C%E6%80%A7%EF%BC%9A%E5%BF%85%E9%A1%BB%E6%BB%A1%E8%B6%B3%E8%BF%98%E6%98%AF%E5%B0%BD%E9%87%8F%E6%BB%A1%E8%B6%B3"><span class="nav-number">4.</span> <span class="nav-text">4. 节点亲和性：必须满足还是尽量满足</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-Pod-%E4%BA%B2%E5%92%8C%E4%B8%8E%E5%8F%8D%E4%BA%B2%E5%92%8C%EF%BC%9A%E6%A0%B9%E6%8D%AE%E5%85%B6%E4%BB%96-Pod-%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%81%9A%E5%86%B3%E5%AE%9A"><span class="nav-number">5.</span> <span class="nav-text">5. Pod 亲和与反亲和：根据其他 Pod 的位置做决定</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%B1%A1%E7%82%B9%E4%B8%8E%E5%AE%B9%E5%BF%8D%E5%BA%A6%EF%BC%9A%E8%8A%82%E7%82%B9%E8%AF%B4%E2%80%9C%E4%B8%8D%E6%AC%A2%E8%BF%8E%E2%80%9D%EF%BC%8CPod-%E7%94%B3%E8%AF%B7%E9%80%9A%E8%A1%8C"><span class="nav-number">6.</span> <span class="nav-text">6. 污点与容忍度：节点说“不欢迎”，Pod 申请通行</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%8B%93%E6%89%91%E6%89%93%E6%95%A3%EF%BC%9A%E8%AE%A9%E5%89%AF%E6%9C%AC%E5%88%86%E5%B8%83%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%8F%AF%E7%94%A8%E5%8C%BA"><span class="nav-number">7.</span> <span class="nav-text">7. 拓扑打散：让副本分布在不同可用区</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E8%B7%9F%E7%9D%80%E5%81%9A%EF%BC%9A%E7%BB%99%E4%B8%89%E5%89%AF%E6%9C%AC%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E8%B0%83%E5%BA%A6"><span class="nav-number">8.</span> <span class="nav-text">8. 跟着做：给三副本订单服务配置调度</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E5%85%88%E6%A3%80%E6%9F%A5%E8%8A%82%E7%82%B9%E6%9D%A1%E4%BB%B6"><span class="nav-number">8.1.</span> <span class="nav-text">8.1 先检查节点条件</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E9%98%85%E8%AF%BB%E5%AE%8C%E6%95%B4-Deployment"><span class="nav-number">8.2.</span> <span class="nav-text">8.2 阅读完整 Deployment</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E5%8F%AF%E9%80%89%EF%BC%9A%E6%8A%8A%E8%AE%A2%E5%8D%95%E6%9C%8D%E5%8A%A1%E9%99%90%E5%AE%9A%E5%88%B0%E4%B8%93%E7%94%A8%E8%8A%82%E7%82%B9%E6%B1%A0"><span class="nav-number">8.3.</span> <span class="nav-text">8.3 可选：把订单服务限定到专用节点池</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-Pod-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%80%E7%9B%B4-Pending%EF%BC%9A%E6%8C%89%E4%BA%8B%E4%BB%B6%E6%9F%A5"><span class="nav-number">9.</span> <span class="nav-text">9. Pod 为什么一直 Pending：按事件查</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">10.</span> <span class="nav-text">10. 参考文档</span></a></li></ol>
   </div>
 </div>
 

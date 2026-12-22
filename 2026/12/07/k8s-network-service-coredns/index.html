@@ -328,12 +328,12 @@
     
     
       <span class="meta-info-item post-word-count">
-        <i class="icon fas fa-file-word"></i>&nbsp;<span>564 字</span>
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>3k 字</span>
       </span>
     
     
       <span class="meta-info-item post-min2read">
-        <i class="icon fas fa-clock"></i>&nbsp;<span>2 分钟</span>
+        <i class="icon fas fa-clock"></i>&nbsp;<span>12 分钟</span>
       </span>
     
     
@@ -351,56 +351,204 @@
           
 
           
-            <p>这篇文章只讲 Kubernetes 集群内网络中的一条核心链路：客户端如何解析 Service 名称，以及流量如何找到 Pod。</p>
-<h2 id="1-为什么不能直接访问-Pod-IP"><a href="#1-为什么不能直接访问-Pod-IP" class="headerlink" title="1. 为什么不能直接访问 Pod IP"></a>1. 为什么不能直接访问 Pod IP</h2><p>Pod IP 会随着重建变化。Deployment 生成的多个副本需要一个稳定入口，因此集群使用 Service 聚合一组后端地址。</p>
+            <p>看到 Service YAML 里的 <code>selector</code>、<code>port</code> 和 <code>targetPort</code>，常见疑问是：<code>kubectl apply</code> 之后谁读取这些字段？Service 怎么知道 Pod 的 IP？Pod 里写 <code>http://orders</code> 时，CoreDNS 做了什么？本文从一个三副本 HTTP 服务开始，把控制面如何维护 Service 后端、DNS 如何解析名称、数据面如何把连接送到 Pod，按时间顺序走一遍。</p>
+<h2 id="1-先纠正一张图：DNS-解析和流量转发不是一回事"><a href="#1-先纠正一张图：DNS-解析和流量转发不是一回事" class="headerlink" title="1. 先纠正一张图：DNS 解析和流量转发不是一回事"></a>1. 先纠正一张图：DNS 解析和流量转发不是一回事</h2><p>Pod IP 会随着重建变化。Service 给一组后端 Pod 提供稳定入口，但要分清两个过程：</p>
+<ol>
+<li><strong>服务发现（控制面 + DNS）</strong>：CoreDNS 把服务名解析成 ClusterIP。DNS 只回答“这个名字对应哪个 IP”，不替客户端代理 HTTP 请求。</li>
+<li><strong>数据转发（节点网络数据面）</strong>：客户端连接 ClusterIP 后，节点上的 Service 转发实现再把流量送到某个后端 Pod。</li>
+</ol>
 <div class="mermaid">
-flowchart LR
-    C[客户端 Pod] -->|DNS 查询 orders.prod| D[CoreDNS]
-    D -->|ClusterIP| S[Service]
-    S --> E[EndpointSlice]
-    E --> P1[Pod 1]
-    E --> P2[Pod 2]
+flowchart TB
+    subgraph CP[控制面：持续维护期望映射]
+      SVC[Service 对象] -->|selector 匹配 Pod| ES[EndpointSlice：Pod IP 和端口]
+      SVC -->|Service DNS 信息| DNSDB[CoreDNS Kubernetes 插件维护的 DNS 数据]
+    end
+    subgraph DP[数据面：一次实际请求]
+      APP[客户端 Pod：请求 orders:80] -->|DNS 查询| DNS[CoreDNS]
+      DNS -->|返回 ClusterIP，例如 10.96.x.y| APP
+      APP -->|TCP 连接 ClusterIP:80| PROXY[节点 Service 转发实现]
+      ES -.为转发实现提供后端地址.-> PROXY
+      PROXY -->|选择一个就绪 Endpoint| POD[orders Pod IP:8080]
+    end
 </div>
 
-<h2 id="2-Service-的基本配置"><a href="#2-Service-的基本配置" class="headerlink" title="2. Service 的基本配置"></a>2. Service 的基本配置</h2><figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">ClusterIP</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">80</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
+<p>图里的 EndpointSlice 是控制面保存的后端地址清单，不是网络数据包经过的一跳。一般集群由 kube-proxy 根据 Service 和 EndpointSlice 配置节点规则；也有集群使用 CNI&#x2F;eBPF 等替代数据面，因此下面提到具体规则时以 kube-proxy 集群为例。</p>
+<h2 id="2-准备一个可观察的例子"><a href="#2-准备一个可观察的例子" class="headerlink" title="2. 准备一个可观察的例子"></a>2. 准备一个可观察的例子</h2><p>我们在 <code>prod</code> 命名空间运行三个 <code>orders</code> Pod。示例容器监听 TCP 9376；Service 给客户端提供 80 端口。先建命名空间：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl create namespace prod</span><br></pre></td></tr></table></figure>
 
-<p>这里的两个端口语义不同：</p>
+<p>将以下内容保存为 <code>orders.yaml</code>。它包含 Deployment 和 Service 两个对象：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">apps/v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Deployment</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">replicas:</span> <span class="number">3</span>  <span class="comment"># 希望控制器维持三个 Pod</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">matchLabels:</span></span><br><span class="line">      <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># Deployment 用它识别自己管理的 Pod</span></span><br><span class="line">  <span class="attr">template:</span></span><br><span class="line">    <span class="attr">metadata:</span></span><br><span class="line">      <span class="attr">labels:</span></span><br><span class="line">        <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 这里也会被下面 Service 的 selector 使用</span></span><br><span class="line">    <span class="attr">spec:</span></span><br><span class="line">      <span class="attr">containers:</span></span><br><span class="line">        <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">          <span class="attr">image:</span> <span class="string">registry.k8s.io/serve_hostname</span></span><br><span class="line">          <span class="attr">ports:</span></span><br><span class="line">            <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">              <span class="attr">containerPort:</span> <span class="number">9376</span>  <span class="comment"># 容器内应用实际监听的端口</span></span><br><span class="line"><span class="meta">---</span></span><br><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">type:</span> <span class="string">ClusterIP</span>  <span class="comment"># 只在集群内提供稳定虚拟 IP；省略时默认也是 ClusterIP</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span>  <span class="comment"># 选择同命名空间中带有该标签的 Pod</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">      <span class="attr">protocol:</span> <span class="string">TCP</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">80</span>          <span class="comment"># 客户端连接 Service 时使用的端口</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="string">http</span>  <span class="comment"># 转发到后端 Pod 的名为 http 的端口，即 9376</span></span><br></pre></td></tr></table></figure>
+
+<p>这里最重要的是标签必须连起来：Deployment 模板给 Pod 加 <code>app: orders</code>，Service 的 <code>selector</code> 也找 <code>app: orders</code>。Service 的 selector 不会去找 Deployment 对象，而是直接选择 Pod。</p>
+<p>三个端口概念不要混：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>谁使用</th>
+<th align="right">本例值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>containerPort</code></td>
+<td>Pod 模板文档化声明</td>
+<td align="right"><code>9376</code></td>
+<td>容器应用实际监听的端口；声明本身不负责打开端口或做转发</td>
+</tr>
+<tr>
+<td>Service <code>port</code></td>
+<td>Service 客户端</td>
+<td align="right"><code>80</code></td>
+<td>访问 <code>orders:80</code> 时连接的虚拟服务端口</td>
+</tr>
+<tr>
+<td>Service <code>targetPort</code></td>
+<td>Service 后端</td>
+<td align="right"><code>http</code> → <code>9376</code></td>
+<td>流量最终要到达的 Pod 端口；可写数字，也可引用容器端口名</td>
+</tr>
+</tbody></table>
+<h2 id="3-kubectl-apply-后发生了什么"><a href="#3-kubectl-apply-后发生了什么" class="headerlink" title="3. kubectl apply 后发生了什么"></a>3. <code>kubectl apply</code> 后发生了什么</h2><p>执行：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl apply -f orders.yaml</span><br></pre></td></tr></table></figure>
+
+<p>这条命令不是让 <code>kubectl</code> 登录每个节点修改 iptables，也不是直接让 Pod 去询问 CoreDNS。大致是下面的异步控制流程：</p>
+<ol>
+<li><code>kubectl</code> 读取 YAML，将对象创建&#x2F;更新请求发送给 kube-apiserver。</li>
+<li>API Server 做身份认证、权限检查、准入和字段校验；请求通过后，将 Deployment 和 Service 对象保存到集群的持久化存储中，并返回结果。此时“对象已创建”不等于所有 Pod 和网络规则都已经就绪。</li>
+<li>API Server 为普通 <code>ClusterIP</code> Service 分配集群内部 IP，并在 Service 的 <code>spec.clusterIP</code> 等字段中反映出来。这个 IP 是集群虚拟服务地址，不是某台机器的网卡地址，也不是某个 Pod 的 IP。</li>
+<li>Deployment 控制器发现期望副本是 3，就创建&#x2F;维护 ReplicaSet 和三个 Pod；调度器把 Pod 放到节点，节点上的 kubelet 再启动容器。</li>
+<li>EndpointSlice 控制器持续观察 Service 和 Pod，按 selector 计算后端，创建或更新 EndpointSlice。</li>
+<li>节点上的 kube-proxy（如果集群使用它）观察 Service 与 EndpointSlice 的变化，更新本机转发规则。CoreDNS 的 Kubernetes 插件也观察 Kubernetes API 中的 Service 等对象，维护可查询的 DNS 数据。</li>
+</ol>
+<p>这些控制器各自观察 API 里的状态并逐步收敛，所以变化不是 <code>apply</code> 命令同步完成的。短暂时间内，Service 已经存在，但后端 EndpointSlice、节点转发或 DNS 缓存还在更新。</p>
+<h2 id="4-selector-如何变成-EndpointSlice"><a href="#4-selector-如何变成-EndpointSlice" class="headerlink" title="4. selector 如何变成 EndpointSlice"></a>4. selector 如何变成 EndpointSlice</h2><p>EndpointSlice 是 Service 后端端点的 API 表示。对本例来说，控制器会在 <code>prod</code> 命名空间里找标签匹配 <code>app=orders</code> 的 Pod，把它们的地址、端口和就绪状态放进一个或多个 EndpointSlice。通常每个 Endpoint 包含 Pod IP，端口是 Service 的 <code>targetPort</code> 解析结果，也就是 9376。</p>
+<p>查看 Service 和后端清单：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get service orders -n prod -o wide</span><br><span class="line">kubectl get pods -n prod -l app=orders -o wide</span><br><span class="line">kubectl get endpointslice -n prod \</span><br><span class="line">  -l kubernetes.io/service-name=orders -o wide</span><br></pre></td></tr></table></figure>
+
+<p>预期能看到一个 ClusterIP，以及三个 Pod IP 被列为后端。EndpointSlice 上的 endpoint conditions 会标明后端是否 Ready 等状态；对常规流量，未就绪的 Pod 一般不会作为可用后端转发。Service 创建成功但没有匹配到 Pod 时，Service 仍然可以有 ClusterIP，DNS 也可能正常解析，只是没有可用后端。</p>
+<p>若 EndpointSlice 没有地址，按这个顺序核对：Service 和 Pod 是否同一 namespace；selector 和 Pod labels 是否完全一致；Pod 是否创建并通过 readiness probe；Service 的 <code>targetPort</code> 是否能解析到 Pod 端口。注意 <code>containerPort</code> 只是声明端口元数据，应用本身仍要真的监听对应端口。</p>
+<h2 id="5-CoreDNS-怎样把-orders-变成-IP"><a href="#5-CoreDNS-怎样把-orders-变成-IP" class="headerlink" title="5. CoreDNS 怎样把 orders 变成 IP"></a>5. CoreDNS 怎样把 <code>orders</code> 变成 IP</h2><h3 id="5-1-Pod-的-DNS-设置"><a href="#5-1-Pod-的-DNS-设置" class="headerlink" title="5.1 Pod 的 DNS 设置"></a>5.1 Pod 的 DNS 设置</h3><p>集群通常通过名为 <code>kube-dns</code> 的 Service 给 Pod 提供 DNS 入口；即使实际 DNS 程序是 CoreDNS，这个 Service 名称和标签也可能仍叫 <code>kube-dns</code>，属于兼容约定。kubelet 为 Pod 写入 DNS 配置，常见 <code>/etc/resolv.conf</code> 大致如下（地址和集群域以实际集群为准）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">nameserver 10.96.0.10</span><br><span class="line">search prod.svc.cluster.local svc.cluster.local cluster.local</span><br><span class="line">options ndots:5</span><br></pre></td></tr></table></figure>
+
 <ul>
-<li><code>port</code> 是 Service 暴露的端口。</li>
-<li><code>targetPort</code> 是容器实际监听的端口。</li>
+<li><code>nameserver</code> 是 Pod 发 DNS 查询时使用的 DNS 服务地址，通常是集群 DNS Service 的 ClusterIP。</li>
+<li><code>search</code> 是短名字的补全后缀。位于 <code>prod</code> 的 Pod 查询 <code>orders</code> 时，解析器会尝试把 namespace 和 Service 域补上。</li>
+<li><code>cluster.local</code> 是常见默认集群域，但可以被集群管理员改掉；不能在所有集群里都硬编码它。</li>
 </ul>
-<p>完整域名一般形如：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">orders.prod.svc.cluster.local</span><br></pre></td></tr></table></figure>
+<p>因此服务名常见写法是：</p>
+<table>
+<thead>
+<tr>
+<th>客户端 Pod 所在位置</th>
+<th>可用名称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>prod</code> 命名空间</td>
+<td><code>orders</code></td>
+<td>短名字，依赖 Pod 的 search 域</td>
+</tr>
+<tr>
+<td>其他命名空间</td>
+<td><code>orders.prod</code></td>
+<td>指定 Service 所在 namespace</td>
+</tr>
+<tr>
+<td>任意命名空间</td>
+<td><code>orders.prod.svc.cluster.local</code></td>
+<td>完整 Service DNS 名；集群域可能不是 <code>cluster.local</code></td>
+</tr>
+</tbody></table>
+<h3 id="5-2-CoreDNS-回答的是什么"><a href="#5-2-CoreDNS-回答的是什么" class="headerlink" title="5.2 CoreDNS 回答的是什么"></a>5.2 CoreDNS 回答的是什么</h3><p>CoreDNS 通常通过 <code>kubernetes</code> 插件读取&#x2F;观察 Kubernetes API 中的 Service 数据。收到 <code>orders.prod.svc.cluster.local</code> 的 DNS 查询后，对普通有 ClusterIP 的 Service，CoreDNS 返回对应的 ClusterIP 的 A 记录（IPv4）或 AAAA 记录（IPv6）。它不是每次都把 DNS 查询转成一次 HTTP 请求，也不是把请求代理到 EndpointSlice 里的 Pod。</p>
+<p>可以把 CoreDNS 的工作概括成：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">orders.prod.svc.cluster.local  --DNS 查询--&gt;  Service ClusterIP</span><br></pre></td></tr></table></figure>
 
-<p>同命名空间可用 <code>orders</code>，跨命名空间可用 <code>orders.prod</code>。</p>
-<h2 id="3-selector-与-EndpointSlice"><a href="#3-selector-与-EndpointSlice" class="headerlink" title="3. selector 与 EndpointSlice"></a>3. selector 与 EndpointSlice</h2><p>Service 后端由 <code>selector</code> 匹配 Pod 标签。匹配结果由 EndpointSlice 控制器维护。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get endpointslice -l kubernetes.io/service-name=orders -n prod</span><br><span class="line">kubectl get pod -l app=orders -n prod -o wide</span><br><span class="line">kubectl describe service orders -n prod</span><br></pre></td></tr></table></figure>
+<p>它并不回答“这次 HTTP 应该由哪个 Pod 处理”。后端 Pod 的选取发生在客户端拿到 ClusterIP 并发起网络连接之后。</p>
+<h2 id="6-DNS-成功后，Service-流量怎么到-Pod"><a href="#6-DNS-成功后，Service-流量怎么到-Pod" class="headerlink" title="6. DNS 成功后，Service 流量怎么到 Pod"></a>6. DNS 成功后，Service 流量怎么到 Pod</h2><p>假设客户端执行 <code>wget -qO- http://orders:80</code>：</p>
+<ol>
+<li>客户端的 DNS resolver 根据 <code>/etc/resolv.conf</code>，将 <code>orders</code> 补全为类似 <code>orders.prod.svc.cluster.local</code>，向集群 DNS 地址发送查询。</li>
+<li>CoreDNS 返回 Service ClusterIP，例如某个 <code>10.x.x.x</code> 地址。DNS 到此完成；不会返回某个普通 Service 的单一 Pod IP。</li>
+<li>客户端建立到 <code>ClusterIP:80</code> 的 TCP 连接。</li>
+<li>如果集群使用 kube-proxy，节点上由它配置的转发规则识别目标 ClusterIP 和 Service 端口，从可用后端中选一个，做相应转发&#x2F;地址转换，将流量送到 <code>PodIP:9376</code>。其他集群可能由 eBPF 等数据面实现相同的 Service 抽象。</li>
+<li>Pod 内应用在 9376 端口收到连接并返回响应。</li>
+</ol>
+<div class="mermaid">
+sequenceDiagram
+    participant App as 客户端 Pod
+    participant DNS as CoreDNS
+    participant Proxy as 节点 Service 数据面
+    participant Pod as orders Pod
+    App->>DNS: 查询 orders.prod.svc.cluster.local
+    DNS-->>App: 返回 ClusterIP
+    App->>Proxy: TCP 连接 ClusterIP:80
+    Proxy->>Pod: 转发到 PodIP:9376
+    Pod-->>App: HTTP 响应（经数据面返回）
+</div>
 
-<p>如果 EndpointSlice 空白，优先检查：</p>
-<ul>
-<li>Service selector 是否等于 Pod labels。</li>
-<li>Pod 是否 Ready。</li>
-<li>Pod 是否在目标命名空间。</li>
-<li>NetworkPolicy 是否阻止流量。</li>
-</ul>
-<h2 id="4-CoreDNS-排障"><a href="#4-CoreDNS-排障" class="headerlink" title="4. CoreDNS 排障"></a>4. CoreDNS 排障</h2><p>先确认集群 DNS 可用：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get pod -n kube-system -l k8s-app=kube-dns</span><br><span class="line">kubectl logs -n kube-system -l k8s-app=kube-dns</span><br></pre></td></tr></table></figure>
+<p>所以：<strong>DNS 把名字变成 Service IP；Service 数据面把 Service IP:port 转成某个后端 Pod IP:targetPort。</strong> 如果 DNS 解析正常但请求失败，不能据此认定 Service 已经能转发。</p>
+<h2 id="7-动手验证整条链路"><a href="#7-动手验证整条链路" class="headerlink" title="7. 动手验证整条链路"></a>7. 动手验证整条链路</h2><p>先创建对象，再确认控制器已把后端收敛出来：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl apply -f orders.yaml</span><br><span class="line">kubectl get deployment,pods,service -n prod -o wide</span><br><span class="line">kubectl get endpointslice -n prod \</span><br><span class="line">  -l kubernetes.io/service-name=orders -o yaml</span><br></pre></td></tr></table></figure>
 
-<p>用临时容器解析服务：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl run dns-test --<span class="built_in">rm</span> -it --image=busybox:1.36 --restart=Never -- \</span><br><span class="line">  nslookup orders.prod.svc.cluster.local</span><br></pre></td></tr></table></figure>
+<p>从同一个命名空间启动一个临时调试 Pod：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl run dns-test -n prod \</span><br><span class="line">  --image=busybox:1.36 --restart=Never --<span class="built_in">command</span> -- <span class="built_in">sleep</span> 3600</span><br></pre></td></tr></table></figure>
 
-<p>若解析成功但请求失败，继续检查 Service 后端、Pod 监听端口、NetworkPolicy 和负载均衡规则。</p>
-<h2 id="5-无头-Service"><a href="#5-无头-Service" class="headerlink" title="5. 无头 Service"></a>5. 无头 Service</h2><p>需要直接获得多个 Pod 地址时，可以使用无头 Service：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-headless</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">clusterIP:</span> <span class="string">None</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">port:</span> <span class="number">8080</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="number">8080</span></span><br></pre></td></tr></table></figure>
+<p>看 Pod 收到的 DNS 配置、解析结果，再实际发请求：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl <span class="built_in">exec</span> -n prod dns-test -- <span class="built_in">cat</span> /etc/resolv.conf</span><br><span class="line">kubectl <span class="built_in">exec</span> -n prod dns-test -- nslookup orders</span><br><span class="line">kubectl <span class="built_in">exec</span> -n prod dns-test -- nslookup orders.prod.svc.cluster.local</span><br><span class="line">kubectl <span class="built_in">exec</span> -n prod dns-test -- wget -qO- http://orders:80</span><br></pre></td></tr></table></figure>
 
-<p>无头 Service 不提供一个普通 ClusterIP。常用于 StatefulSet 和需要客户端自行发现实例的场景。</p>
-<h2 id="6-排障命令"><a href="#6-排障命令" class="headerlink" title="6. 排障命令"></a>6. 排障命令</h2><figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl run curl-test --<span class="built_in">rm</span> -it --image=curlimages/curl --restart=Never -- \</span><br><span class="line">  curl -v http://orders.prod/healthz</span><br><span class="line"></span><br><span class="line">kubectl get endpointslice -n prod</span><br><span class="line">kubectl get service orders -n prod -o wide</span><br><span class="line">kubectl describe pod -n prod -l app=orders</span><br></pre></td></tr></table></figure>
+<p><code>nslookup</code> 的答案应是 Service 的 ClusterIP；<code>wget</code> 的响应是后端程序返回的内容。多副本下，重复请求可能由不同 Pod 响应，但不要把它理解成 DNS 在每次请求时轮询 Pod——普通 Service 的 DNS 答案仍是同一个 ClusterIP，后端选择在数据面完成，也不承诺严格轮询顺序。</p>
+<p>清理调试 Pod（Deployment 和 Service 按需保留）：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl delete pod dns-test -n prod</span><br></pre></td></tr></table></figure>
 
-<p>按顺序检查：DNS、Service、Endpoint、Pod、探针、目标端口和网络策略。</p>
-<h2 id="7-参考文档"><a href="#7-参考文档" class="headerlink" title="7. 参考文档"></a>7. 参考文档</h2><ul>
+<h2 id="8-无头-Service：DNS-直接返回后端地址"><a href="#8-无头-Service：DNS-直接返回后端地址" class="headerlink" title="8. 无头 Service：DNS 直接返回后端地址"></a>8. 无头 Service：DNS 直接返回后端地址</h2><p>普通 Service 有 ClusterIP，DNS 返回 ClusterIP。无头 Service 是一个重要例外：设置 <code>clusterIP: None</code> 后，不分配普通虚拟 IP，也不由 kube-proxy 为它提供 ClusterIP 转发；有 selector 时，DNS 返回匹配到的后端 Pod 地址集合。</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">apiVersion:</span> <span class="string">v1</span></span><br><span class="line"><span class="attr">kind:</span> <span class="string">Service</span></span><br><span class="line"><span class="attr">metadata:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">orders-headless</span></span><br><span class="line">  <span class="attr">namespace:</span> <span class="string">prod</span></span><br><span class="line"><span class="attr">spec:</span></span><br><span class="line">  <span class="attr">clusterIP:</span> <span class="string">None</span>  <span class="comment"># 明确创建无头 Service，不是省略 clusterIP</span></span><br><span class="line">  <span class="attr">selector:</span></span><br><span class="line">    <span class="attr">app:</span> <span class="string">orders</span></span><br><span class="line">  <span class="attr">ports:</span></span><br><span class="line">    <span class="bullet">-</span> <span class="attr">name:</span> <span class="string">http</span></span><br><span class="line">      <span class="attr">port:</span> <span class="number">9376</span></span><br><span class="line">      <span class="attr">targetPort:</span> <span class="string">http</span></span><br></pre></td></tr></table></figure>
+
+<p>客户端需要消费多个 DNS 答案并自行选择实例。无头 Service 常用于 StatefulSet 等需要发现各个实例的场景；它和普通 ClusterIP Service 的解析结果、负载均衡责任都不同。</p>
+<h2 id="9-排障：沿链路一段一段验证"><a href="#9-排障：沿链路一段一段验证" class="headerlink" title="9. 排障：沿链路一段一段验证"></a>9. 排障：沿链路一段一段验证</h2><table>
+<thead>
+<tr>
+<th>表现</th>
+<th>先查什么</th>
+<th>常见原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>orders</code> 无法解析</td>
+<td>Pod 的 <code>/etc/resolv.conf</code>、DNS Pod &#x2F; <code>kube-dns</code> Service、CoreDNS 日志</td>
+<td>Pod DNS policy 错误、CoreDNS 不健康、名字或 namespace 不对</td>
+</tr>
+<tr>
+<td>能解析到 ClusterIP，但连接超时&#x2F;失败</td>
+<td>Service ports、EndpointSlice、Pod 监听、网络策略、节点 Service 数据面</td>
+<td>selector 没有后端、<code>targetPort</code> 错、应用没监听、NetworkPolicy 拦截</td>
+</tr>
+<tr>
+<td>EndpointSlice 没有地址</td>
+<td>Service selector、Pod labels、namespace、Pod Ready 状态</td>
+<td>标签不匹配或后端未就绪</td>
+</tr>
+<tr>
+<td>集群内用 IP 能通，域名不通</td>
+<td>CoreDNS Service 和 Pod DNS 配置</td>
+<td>DNS 组件链路异常</td>
+</tr>
+<tr>
+<td>同 namespace 可以，跨 namespace 不行</td>
+<td>客户端使用的名字</td>
+<td>跨 namespace 应写 <code>orders.prod</code> 或完整域名</td>
+</tr>
+</tbody></table>
+<p>常用检查命令：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">kubectl get svc orders -n prod -o yaml</span><br><span class="line">kubectl describe svc orders -n prod</span><br><span class="line">kubectl get pods -n prod -l app=orders -o wide</span><br><span class="line">kubectl get endpointslice -n prod -l kubernetes.io/service-name=orders -o yaml</span><br><span class="line">kubectl get pods,svc -n kube-system -l k8s-app=kube-dns -o wide</span><br><span class="line">kubectl logs -n kube-system -l k8s-app=kube-dns</span><br></pre></td></tr></table></figure>
+
+<p>建议按“DNS 名称能否解析 → Service 是否存在 → EndpointSlice 是否有可用地址 → Pod 端口能否直连 → Service 数据面是否转发”的顺序定位，不要把 CoreDNS、EndpointSlice、kube-proxy 当成同一个组件。</p>
+<h2 id="10-参考文档"><a href="#10-参考文档" class="headerlink" title="10. 参考文档"></a>10. 参考文档</h2><ul>
 <li>Kubernetes 官方文档：Service — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/service/" >https://kubernetes.io/docs/concepts/services-networking/service/<i class="fas fa-external-link-alt"></i></a></li>
 <li>Kubernetes 官方文档：EndpointSlices — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/" >https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/<i class="fas fa-external-link-alt"></i></a></li>
 <li>Kubernetes 官方文档：DNS for Services and Pods — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/" >https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/<i class="fas fa-external-link-alt"></i></a></li>
+<li>Kubernetes 官方文档：Debug Services — <a class="link"   target="_blank" rel="noopener" href="https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/" >https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/<i class="fas fa-external-link-alt"></i></a></li>
+<li>CoreDNS 官方文档：Kubernetes 插件 — <a class="link"   target="_blank" rel="noopener" href="https://coredns.io/plugins/kubernetes/" >https://coredns.io/plugins/kubernetes/<i class="fas fa-external-link-alt"></i></a></li>
 </ul>
 
           
@@ -498,7 +646,7 @@ flowchart LR
       <div class="pc-post-toc right-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE-Pod-IP"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么不能直接访问 Pod IP</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Service-%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%85%8D%E7%BD%AE"><span class="nav-number">2.</span> <span class="nav-text">2. Service 的基本配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-selector-%E4%B8%8E-EndpointSlice"><span class="nav-number">3.</span> <span class="nav-text">3. selector 与 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-CoreDNS-%E6%8E%92%E9%9A%9C"><span class="nav-number">4.</span> <span class="nav-text">4. CoreDNS 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%97%A0%E5%A4%B4-Service"><span class="nav-number">5.</span> <span class="nav-text">5. 无头 Service</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C%E5%91%BD%E4%BB%A4"><span class="nav-number">6.</span> <span class="nav-text">6. 排障命令</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E7%BA%A0%E6%AD%A3%E4%B8%80%E5%BC%A0%E5%9B%BE%EF%BC%9ADNS-%E8%A7%A3%E6%9E%90%E5%92%8C%E6%B5%81%E9%87%8F%E8%BD%AC%E5%8F%91%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B"><span class="nav-number">1.</span> <span class="nav-text">1. 先纠正一张图：DNS 解析和流量转发不是一回事</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%87%86%E5%A4%87%E4%B8%80%E4%B8%AA%E5%8F%AF%E8%A7%82%E5%AF%9F%E7%9A%84%E4%BE%8B%E5%AD%90"><span class="nav-number">2.</span> <span class="nav-text">2. 准备一个可观察的例子</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-kubectl-apply-%E5%90%8E%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88"><span class="nav-number">3.</span> <span class="nav-text">3. kubectl apply 后发生了什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-selector-%E5%A6%82%E4%BD%95%E5%8F%98%E6%88%90-EndpointSlice"><span class="nav-number">4.</span> <span class="nav-text">4. selector 如何变成 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-CoreDNS-%E6%80%8E%E6%A0%B7%E6%8A%8A-orders-%E5%8F%98%E6%88%90-IP"><span class="nav-number">5.</span> <span class="nav-text">5. CoreDNS 怎样把 orders 变成 IP</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-Pod-%E7%9A%84-DNS-%E8%AE%BE%E7%BD%AE"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 Pod 的 DNS 设置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-CoreDNS-%E5%9B%9E%E7%AD%94%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 CoreDNS 回答的是什么</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-DNS-%E6%88%90%E5%8A%9F%E5%90%8E%EF%BC%8CService-%E6%B5%81%E9%87%8F%E6%80%8E%E4%B9%88%E5%88%B0-Pod"><span class="nav-number">6.</span> <span class="nav-text">6. DNS 成功后，Service 流量怎么到 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8A%A8%E6%89%8B%E9%AA%8C%E8%AF%81%E6%95%B4%E6%9D%A1%E9%93%BE%E8%B7%AF"><span class="nav-number">7.</span> <span class="nav-text">7. 动手验证整条链路</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E6%97%A0%E5%A4%B4-Service%EF%BC%9ADNS-%E7%9B%B4%E6%8E%A5%E8%BF%94%E5%9B%9E%E5%90%8E%E7%AB%AF%E5%9C%B0%E5%9D%80"><span class="nav-number">8.</span> <span class="nav-text">8. 无头 Service：DNS 直接返回后端地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E6%8E%92%E9%9A%9C%EF%BC%9A%E6%B2%BF%E9%93%BE%E8%B7%AF%E4%B8%80%E6%AE%B5%E4%B8%80%E6%AE%B5%E9%AA%8C%E8%AF%81"><span class="nav-number">9.</span> <span class="nav-text">9. 排障：沿链路一段一段验证</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">10.</span> <span class="nav-text">10. 参考文档</span></a></li></ol>
   </div>
 </div>
 
@@ -673,7 +821,7 @@ flowchart LR
       <div class="tablet-post-toc">
         <div class="post-toc-wrap border-box">
   <div class="post-toc border-box">
-    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE-Pod-IP"><span class="nav-number">1.</span> <span class="nav-text">1. 为什么不能直接访问 Pod IP</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Service-%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%85%8D%E7%BD%AE"><span class="nav-number">2.</span> <span class="nav-text">2. Service 的基本配置</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-selector-%E4%B8%8E-EndpointSlice"><span class="nav-number">3.</span> <span class="nav-text">3. selector 与 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-CoreDNS-%E6%8E%92%E9%9A%9C"><span class="nav-number">4.</span> <span class="nav-text">4. CoreDNS 排障</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%97%A0%E5%A4%B4-Service"><span class="nav-number">5.</span> <span class="nav-text">5. 无头 Service</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E6%8E%92%E9%9A%9C%E5%91%BD%E4%BB%A4"><span class="nav-number">6.</span> <span class="nav-text">6. 排障命令</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">7.</span> <span class="nav-text">7. 参考文档</span></a></li></ol>
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E5%85%88%E7%BA%A0%E6%AD%A3%E4%B8%80%E5%BC%A0%E5%9B%BE%EF%BC%9ADNS-%E8%A7%A3%E6%9E%90%E5%92%8C%E6%B5%81%E9%87%8F%E8%BD%AC%E5%8F%91%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B"><span class="nav-number">1.</span> <span class="nav-text">1. 先纠正一张图：DNS 解析和流量转发不是一回事</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%87%86%E5%A4%87%E4%B8%80%E4%B8%AA%E5%8F%AF%E8%A7%82%E5%AF%9F%E7%9A%84%E4%BE%8B%E5%AD%90"><span class="nav-number">2.</span> <span class="nav-text">2. 准备一个可观察的例子</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-kubectl-apply-%E5%90%8E%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88"><span class="nav-number">3.</span> <span class="nav-text">3. kubectl apply 后发生了什么</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-selector-%E5%A6%82%E4%BD%95%E5%8F%98%E6%88%90-EndpointSlice"><span class="nav-number">4.</span> <span class="nav-text">4. selector 如何变成 EndpointSlice</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-CoreDNS-%E6%80%8E%E6%A0%B7%E6%8A%8A-orders-%E5%8F%98%E6%88%90-IP"><span class="nav-number">5.</span> <span class="nav-text">5. CoreDNS 怎样把 orders 变成 IP</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-Pod-%E7%9A%84-DNS-%E8%AE%BE%E7%BD%AE"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 Pod 的 DNS 设置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-CoreDNS-%E5%9B%9E%E7%AD%94%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 CoreDNS 回答的是什么</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-DNS-%E6%88%90%E5%8A%9F%E5%90%8E%EF%BC%8CService-%E6%B5%81%E9%87%8F%E6%80%8E%E4%B9%88%E5%88%B0-Pod"><span class="nav-number">6.</span> <span class="nav-text">6. DNS 成功后，Service 流量怎么到 Pod</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%8A%A8%E6%89%8B%E9%AA%8C%E8%AF%81%E6%95%B4%E6%9D%A1%E9%93%BE%E8%B7%AF"><span class="nav-number">7.</span> <span class="nav-text">7. 动手验证整条链路</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E6%97%A0%E5%A4%B4-Service%EF%BC%9ADNS-%E7%9B%B4%E6%8E%A5%E8%BF%94%E5%9B%9E%E5%90%8E%E7%AB%AF%E5%9C%B0%E5%9D%80"><span class="nav-number">8.</span> <span class="nav-text">8. 无头 Service：DNS 直接返回后端地址</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E6%8E%92%E9%9A%9C%EF%BC%9A%E6%B2%BF%E9%93%BE%E8%B7%AF%E4%B8%80%E6%AE%B5%E4%B8%80%E6%AE%B5%E9%AA%8C%E8%AF%81"><span class="nav-number">9.</span> <span class="nav-text">9. 排障：沿链路一段一段验证</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">10.</span> <span class="nav-text">10. 参考文档</span></a></li></ol>
   </div>
 </div>
 

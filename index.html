@@ -825,8 +825,7 @@ Pod 使用 ServiceA...
 
           <div class="home-post-content keep-markdown-body">
             
-              这篇文章只讲 Kubernetes 集群内网络中的一条核心链路：客户端如何解析 Service 名称，以及流量如何找到 Pod。
-1. 为什么不能直接访问 Pod IPPod IP 会随着重建变化。Deployment 生成的多个副本需要一个稳定入口...
+              看到 Service YAML 里的 selector、port 和 targetPort，常见疑问是：kubectl apply 之后谁读取这些字段？Service 怎么知道 Pod 的 IP？Pod 里写 http://orders 时，Core...
             
           </div>
 
@@ -908,8 +907,7 @@ Pod 使用 ServiceA...
 
           <div class="home-post-content keep-markdown-body">
             
-              这篇文章只讲一个问题：为什么 Pod 会落在某台节点，以及如何让调度结果符合资源、可用区和业务隔离要求。
-1. 调度发生在谁身上调度器只负责把尚未绑定的 Pod 绑定到节点，不负责启动容器。节点上的 kubelet 收到绑定结果后，再拉取镜像并管理容...
+              看到 nodeAffinity、tolerations、topologySpreadConstraints 这类 YAML 时，光记住字段名很难知道 Pod 最后会去哪。本文换一种方式：先看调度器如何做决定，再用一个三副本订单服务，从节点标签、资源请...
             
           </div>
 
