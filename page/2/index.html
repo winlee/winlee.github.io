@@ -343,7 +343,7 @@
           
           
             <h3 class="home-post-title border-box">
-              <a href="/2023/01/10/go-escape-analysis/">
+              <a href="/2023/02/05/go-escape-analysis/">
                 Go 逃逸分析：栈、堆与 GC 调优
               </a>
             </h3>
@@ -352,7 +352,7 @@
           <div class="home-post-content keep-markdown-body">
             
               <p>Go 程序员很少手写 <code>new</code>&#x2F;<code>malloc</code>，变量的分配位置由编译器在编译期通过**逃逸分析（Escape Analysis）**自动决定。一个变量到底落在栈上还是堆上，直接决定了它会不会进入 GC 的扫描范围，进而影响高频路径的吞吐与延迟。</p>
-<p>本文从逃逸分析的两条核心原则讲起，给出查看分析结果的命令，逐条拆解六大常见逃逸场景，并用一个可复现的基准演示如何把 <code>pprof</code> 内存采样与 <code>-gcflags=&quot;-m&quot;</code> 结合起来定位高 GC 的罪魁祸首，最后解释函数内联与逃逸分析的联动关系。文中编译器行为以 Go 1.25.12 的实现为准，属于实现细节而非语言规范，会随版本调整。</p>
+<p>本文从逃逸分析的两条核心原则讲起，给出查看分析结果的命令，逐条拆解六大常见逃逸场景，并用一个可复现的基准演示如何把 <code>pprof</code> 内存采样与 <code>-gcflags=&quot;-m&quot;</code> 结合起来定位高 GC 的罪魁祸首，最后解释函数内联与逃逸分析的联动关系。文中编译器行为以当时最新的 <strong>Go 1.20</strong>（2023 年 2 月发布）实现为准，属于实现细节而非语言规范，会随版本调整。</p>
             
           </div>
 
@@ -363,8 +363,8 @@
     
       <span class="meta-info-item border-box">
         <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
-                                        data-updated="Tue Jan 10 2023 00:00:00 GMT+0800"
-        >2023-01-10 00:00:00</span>
+                                        data-updated="Sun Feb 05 2023 00:00:00 GMT+0800"
+        >2023-02-05 00:00:00</span>
       </span>
     
 
@@ -411,7 +411,7 @@
   </div>
 
   
-    <a class="home-read-more" href="/2023/01/10/go-escape-analysis/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+    <a class="home-read-more" href="/2023/02/05/go-escape-analysis/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
   
 </div>
 
