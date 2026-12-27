@@ -343,6 +343,89 @@
           
           
             <h3 class="home-post-title border-box">
+              <a href="/2023/01/10/go-escape-analysis/">
+                Go 逃逸分析：栈、堆与 GC 调优
+              </a>
+            </h3>
+          
+
+          <div class="home-post-content keep-markdown-body">
+            
+              <p>Go 程序员很少手写 <code>new</code>&#x2F;<code>malloc</code>，变量的分配位置由编译器在编译期通过**逃逸分析（Escape Analysis）**自动决定。一个变量到底落在栈上还是堆上，直接决定了它会不会进入 GC 的扫描范围，进而影响高频路径的吞吐与延迟。</p>
+<p>本文从逃逸分析的两条核心原则讲起，给出查看分析结果的命令，逐条拆解六大常见逃逸场景，并用一个可复现的基准演示如何把 <code>pprof</code> 内存采样与 <code>-gcflags=&quot;-m&quot;</code> 结合起来定位高 GC 的罪魁祸首，最后解释函数内联与逃逸分析的联动关系。文中编译器行为以 Go 1.25.12 的实现为准，属于实现细节而非语言规范，会随版本调整。</p>
+            
+          </div>
+
+          
+
+<div class="post-meta-info-container border-box home">
+  <div class="post-meta-info border-box">
+    
+      <span class="meta-info-item border-box">
+        <i class="icon fa-solid fa-file-circle-plus"></i>&nbsp;<span class="home-post-history"
+                                        data-updated="Tue Jan 10 2023 00:00:00 GMT+0800"
+        >2023-01-10 00:00:00</span>
+      </span>
+    
+
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/go/">go</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90/">逃逸分析</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%86%85%E5%AD%98%E5%88%86%E9%85%8D/">内存分配</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/GC/">GC</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/pprof/">pprof</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+    
+    
+  </div>
+
+  
+    <a class="home-read-more" href="/2023/01/10/go-escape-analysis/">阅读全文&nbsp;<i class="icon fas fa-angle-right"></i></a>
+  
+</div>
+
+        </div>
+      </li>
+    
+      <li class="home-post-item">
+
+        
+
+        <div class="home-post-item-bottom border-box">
+          
+          
+            <h3 class="home-post-title border-box">
               <a href="/2023/01/03/go-slice-and-array/">
                 Go 的 Slice 与数组
               </a>

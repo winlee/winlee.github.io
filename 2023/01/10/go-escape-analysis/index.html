@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="keywords" content="Hexo Theme Keep">
+  <meta name="description" content="Sharing thoughts and experiences about technology, programming, and life">
+  <meta name="author" content="Jensen">
+  
+  <title>
+    
+      Go 逃逸分析：栈、堆与 GC 调优 |
+    
+    Xing&#39;s Blog
+  </title>
+  
+<link rel="stylesheet" href="/css/style.css">
+
+  
+    <link rel="shortcut icon" href="/favicon.svg">
+  
+  
+<link rel="stylesheet" href="/font/css/fontawesome.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/regular.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/solid.min.css">
+
+  
+<link rel="stylesheet" href="/font/css/brands.min.css">
+
+  
+    
+      
+    
+      
+        
+<link rel="stylesheet" href="/css/custom.css">
+
+      
+    
+  
+  <script>
+    (function () {
+      let theme = localStorage.getItem('KEEP-THEME-STATUS');
+      let classname = "";
+      if (!theme || (JSON.parse(theme).isAutoTheme)){
+        classname = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? "dark-mode" : "light-mode";
+      }
+      else{
+        classname = JSON.parse(theme).isDark ? "dark-mode" : "light-mode";
+      }
+      document.documentElement.classList.add(classname);
+    })();
+  </script>
+  <script class="keep-theme-configurations">
+    const KEEP = window.KEEP || {}
+    KEEP.hexo_config = {"hostname":"winlee.github.io","root":"/","language":"zh-CN"}
+    KEEP.theme_config = {"base_info":{"primary_color":"#b84c4b","title":"Xing's Blog","author":"Jensen","avatar":null,"logo":"/favicon.svg","favicon":"/favicon.svg"},"menu":{"home":"/","archives":"/archives","categories":"/categories","tags":"/tags","about":"/about"},"first_screen":{"enable":true,"background_img":"/images/bg.svg","background_img_dark":"/images/bg.svg","description":"Go 后端、AI Agent 与工程实践","hitokoto":false},"social_contact":{"enable":true,"links":{"github":"https://github.com/winlee","weixin":null,"qq":null,"weibo":null,"zhihu":null,"twitter":null,"x":null,"facebook":null,"email":null}},"scroll":{"progress_bar":true,"percent":false,"hide_header":false},"home":{"announcement":null,"category":true,"tag":true,"post_datetime":"created"},"post":{"author_badge":{"enable":false,"level_badge":true,"custom_badge":["One","Two","Three"]},"word_count":{"word":false,"min2read":true},"datetime_format":"YYYY-MM-DD","copyright_info":false,"share":false,"reward":{"enable":false,"img_link":null,"text":null,"icon":null}},"code_block":{"tools":{"enable":true,"style":"default"},"highlight_theme":"default"},"toc":{"enable":true,"number":true,"expand_all":true,"init_open":true,"layout":"right"},"website_count":{"busuanzi_count":{"enable":false,"site_uv":false,"site_pv":false,"page_pv":false}},"local_search":{"enable":true,"preload":false},"comment":{"enable":false,"use":"valine","valine":{"appid":null,"appkey":null,"server_urls":null,"placeholder":null},"gitalk":{"github_id":null,"github_admins":null,"repository":null,"client_id":null,"client_secret":null,"proxy":null},"twikoo":{"env_id":null,"region":null,"version":"2.0.8"},"waline":{"server_url":null,"reaction":false,"version":"3.15.2"},"giscus":{"repo":null,"repo_id":null,"category":"Announcements","category_id":null,"reactions_enabled":false},"artalk":{"server":null},"disqus":{"shortname":null}},"rss":{"enable":false},"lazyload":{"enable":false},"cdn":{"enable":false,"provider":"cdnjs","custom":{"enable":false,"url":null}},"pjax":{"enable":false},"footer":{"since":2013,"word_count":false,"site_deploy":{"enable":false,"provider":"github","url":null},"record":{"enable":false,"list":[{"code":null,"link":null}]}},"inject":{"enable":true,"css":[null,"/css/custom.css"],"js":[null,"/js/libs/mermaid.min.js","/js/libs/panzoom.min.js","/js/mermaid-init.js"]},"root":"","search_db_path":"keep-search.json","source_data":{},"version":"4.4.0"}
+    KEEP.language_ago = {"second":"%s 秒前","minute":"%s 分钟前","hour":"%s 小时前","day":"%s 天前","week":"%s 周前","month":"%s 个月前","year":"%s 年前"}
+    KEEP.language_code_block = {"copy":"复制代码","copied":"已复制","fold":"折叠代码块","folded":"已折叠"}
+    KEEP.language_copy_copyright = {"copy":"复制版权信息","copied":"已复制","title":"原文标题","author":"原文作者","link":"原文链接"}
+  </script>
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+<div class="progress-bar-container">
+  
+    <span class="scroll-progress-bar"></span>
+  
+
+  
+</div>
+
+
+
+<main class="page-container border-box">
+  <!-- home first screen  -->
+  
+
+  <!-- page content -->
+  <div class="page-main-content border-box">
+    <div class="page-main-content-top">
+      
+<header class="header-wrapper">
+
+  <div class="border-box header-content">
+    <div class="left flex-start border-box">
+      
+        <a class="logo-image border-box" href="/">
+          <img src="/favicon.svg">
+        </a>
+      
+      <a class="site-name border-box" href="/">
+        Xing&#39;s Blog
+      </a>
+    </div>
+
+    <div class="right border-box">
+      <div class="pc border-box">
+        <ul class="menu-list border-box">
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/">
+                
+                首页
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/archives">
+                
+                归档
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/categories">
+                
+                分类
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/tags">
+                
+                标签
+                
+              </a>
+              
+            </li>
+          
+            
+            <li class="menu-item flex-start border-box">
+              <a class="menu-text-color border-box" href="/about">
+                
+                关于
+                
+              </a>
+              
+            </li>
+          
+          
+            <li class="menu-item search search-popup-trigger">
+              <i class="menu-text-color fas search fa-search"></i>
+            </li>
+          
+        </ul>
+      </div>
+      <div class="mobile border-box flex-start">
+        
+          <div class="icon-item search search-popup-trigger"><i class="fas fa-search"></i></div>
+        
+        <div class="icon-item menu-bar">
+          <div class="menu-bar-middle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header-drawer">
+    <ul class="drawer-menu-list border-box">
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/">
+              
+              首页
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/archives">
+              
+              归档
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/categories">
+              
+              分类
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/tags">
+              
+              标签
+            </a>
+            
+          </label>
+          
+        </li>
+      
+        
+        <li class="drawer-menu-item border-box not-sub-menu">
+          <label class="drawer-menu-label border-box">
+            <a class="drawer-menu-text-color left-side flex-start border-box" href="/about">
+              
+              关于
+            </a>
+            
+          </label>
+          
+        </li>
+      
+    </ul>
+  </div>
+
+  <div class="window-mask"></div>
+
+</header>
+
+
+    </div>
+
+    <div class="page-main-content-middle border-box">
+
+      <div class="main-content border-box">
+        
+
+          
+<div class="fade-in-down-animation">
+  <div class="post-page-container border-box">
+    <div class="post-content-container border-box">
+      
+
+      <div class="post-content-bottom border-box">
+        
+          <div class="post-title">
+            Go 逃逸分析：栈、堆与 GC 调优
+          </div>
+        
+
+        
+          <div class="post-header border-box">
+            
+            <div class="info-box">
+              <div class="author border-box">
+                <span class="name">Jensen</span>
+                
+              </div>
+              <div class="meta-info border-box">
+                
+
+<div class="post-meta-info-container border-box post">
+  <div class="post-meta-info border-box">
+    
+
+    
+      <span class="meta-info-item post-create-date">
+        <i class="icon fa-solid fa-calendar-plus"></i>&nbsp;
+        <span class="datetime">2023-01-10</span>
+      </span>
+
+      
+        <span class="meta-info-item post-update-date">
+          <i class="icon fa-solid fa-file-pen"></i>&nbsp;
+          <span class="datetime" data-updated="Tue Jan 10 2023 00:00:00 GMT+0800">2023-01-10</span>
+        </span>
+      
+    
+
+    
+      <span class="meta-info-item post-category border-box"><i class="icon fas fa-folder"></i>&nbsp;
+        <ul class="post-category-ul">
+          
+              <li class="category-item"><a href="/categories/go/">go</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+      <span class="post-tag meta-info-item border-box">
+        <ul class="post-tag-ul">
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/Go/">Go</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90/">逃逸分析</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E5%86%85%E5%AD%98%E5%88%86%E9%85%8D/">内存分配</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/GC/">GC</a></li>
+            
+          
+              <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/pprof/">pprof</a></li>
+            
+          
+        </ul>
+      </span>
+    
+
+    
+    
+      <span class="meta-info-item post-word-count">
+        <i class="icon fas fa-file-word"></i>&nbsp;<span>4.3k 字</span>
+      </span>
+    
+    
+      <span class="meta-info-item post-min2read">
+        <i class="icon fas fa-clock"></i>&nbsp;<span>18 分钟</span>
+      </span>
+    
+    
+  </div>
+
+  
+</div>
+
+              </div>
+            </div>
+          </div>
+        
+
+        <div class="post-content keep-markdown-body ">
+          
+
+          
+            <p>Go 程序员很少手写 <code>new</code>&#x2F;<code>malloc</code>，变量的分配位置由编译器在编译期通过**逃逸分析（Escape Analysis）**自动决定。一个变量到底落在栈上还是堆上，直接决定了它会不会进入 GC 的扫描范围，进而影响高频路径的吞吐与延迟。</p>
+<p>本文从逃逸分析的两条核心原则讲起，给出查看分析结果的命令，逐条拆解六大常见逃逸场景，并用一个可复现的基准演示如何把 <code>pprof</code> 内存采样与 <code>-gcflags=&quot;-m&quot;</code> 结合起来定位高 GC 的罪魁祸首，最后解释函数内联与逃逸分析的联动关系。文中编译器行为以 Go 1.25.12 的实现为准，属于实现细节而非语言规范，会随版本调整。</p>
+<span id="more"></span>
+
+<h2 id="1-逃逸分析：变量该住在栈上还是堆上"><a href="#1-逃逸分析：变量该住在栈上还是堆上" class="headerlink" title="1. 逃逸分析：变量该住在栈上还是堆上"></a>1. 逃逸分析：变量该住在栈上还是堆上</h2><p>逃逸分析是 Go 编译器在编译阶段进行的静态数据流分析。它被编译进 <code>cmd/compile/internal/escape</code>，目标是判断每个变量（包括 <code>new</code>、<code>make</code>、复合字面量等隐式分配）能否安全地放在栈上。</p>
+<h3 id="1-1-两条核心原则"><a href="#1-1-两条核心原则" class="headerlink" title="1.1 两条核心原则"></a>1.1 两条核心原则</h3><p>源码 <code>escape.go</code> 开头写明了必须保证的两个不变量，对应的正是两条工程上最好记的原则：</p>
+<ol>
+<li><strong>生命周期原则</strong>：指向栈对象的指针不能比栈对象活得更久。如果变量在函数返回后仍被外部引用，就必须分配到堆上，否则栈帧销毁后会留下悬空指针。</li>
+<li><strong>内存占用原则（含禁止堆→栈指针）</strong>：指向栈对象的指针不能存进堆里；同时单个对象如果太大，即使没有逃逸出当前函数，也会直接分配到堆上，避免撑爆 goroutine 的栈。</li>
+</ol>
+<p>编译器先为函数内的变量与赋值关系构建一张带权有向图，再沿图检查是否存在违反上述不变量的流动路径；为了支持跨函数调用，它还会为每个函数记录「参数是否流向堆 &#x2F; 返回值」的摘要（parameter tags）。</p>
+<h3 id="1-2-栈分配与堆分配的代价"><a href="#1-2-栈分配与堆分配的代价" class="headerlink" title="1.2 栈分配与堆分配的代价"></a>1.2 栈分配与堆分配的代价</h3><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>栈（Stack）</th>
+<th>堆（Heap）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分配成本</td>
+<td>移动栈顶指针，几条 CPU 指令</td>
+<td>调用 <code>runtime.mallocgc</code> 找空闲块</td>
+</tr>
+<tr>
+<td>回收方式</td>
+<td>函数返回时随栈帧自动回收</td>
+<td>由 GC 标记-清除追踪回收</td>
+</tr>
+<tr>
+<td>GC 负担</td>
+<td>不参与 GC 扫描（除非被堆引用）</td>
+<td>增加堆活对象与扫描成本</td>
+</tr>
+<tr>
+<td>适用对象</td>
+<td>生命周期确定、体积适中</td>
+<td>生命周期跨栈帧、体积过大或大小未知</td>
+</tr>
+</tbody></table>
+<p>注意「逃逸」和「堆分配」在输出里是两个相关但不同的词：<code>moved to heap</code> 说的是变量本身的存储位置被搬到堆；<code>escapes to heap</code> 说的是某个值（可能是临时对象或装箱后的值）的引用流到了堆。两者通常成对出现，但并非一一对应。</p>
+<h2 id="2-如何查看逃逸分析结果"><a href="#2-如何查看逃逸分析结果" class="headerlink" title="2. 如何查看逃逸分析结果"></a>2. 如何查看逃逸分析结果</h2><p>Go 编译器用 <code>-gcflags</code> 把内部决策打印到标准错误：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go build -gcflags=<span class="string">&quot;-m&quot;</span> main.go          <span class="comment"># 简洁版：只看结论</span></span><br><span class="line">go build -gcflags=<span class="string">&quot;-m -m&quot;</span> main.go       <span class="comment"># 两次 -m：附带数据流路径与判定原因</span></span><br><span class="line">go build -gcflags=<span class="string">&quot;-m -m -l&quot;</span> main.go    <span class="comment"># -l 禁用内联，观察函数「原本」的逃逸行为</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>一个 <code>-m</code>：输出 <code>does not escape</code>、<code>escapes to heap</code>、<code>moved to heap</code> 等结论。</li>
+<li>两个 <code>-m</code>：额外打印 <code>flow: ...</code> 数据流链路和 <code>(too large for stack)</code>、<code>(interface-converted)</code> 等判定依据，排查时几乎总是需要。</li>
+<li><code>-l</code>：禁用函数内联。分析「函数自身」的逃逸行为时建议加上，否则内联会把调用方上下文带进来，结论会变（见第 5.3 节）。</li>
+</ul>
+<p>常见输出的读法：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:8:2: u escapes to heap in NewUser:</span><br><span class="line">main.go:8:2:   flow: ~r0 ← &amp;u:</span><br><span class="line">main.go:8:2:     from &amp;u (address-of) at main.go:9:9</span><br><span class="line">main.go:8:2:     from return &amp;u (return) at main.go:9:2</span><br><span class="line">main.go:8:2: moved to heap: u</span><br></pre></td></tr></table></figure>
+
+<p><code>flow: ~r0 ← &amp;u</code> 表示 <code>&amp;u</code> 流向了返回值 <code>~r0</code>；因为调用方可能拿这个返回值做任意事情，编译器悲观地认为它流到了堆，于是 <code>u</code> 被 <code>moved to heap</code>。</p>
+<h2 id="3-六大常见逃逸案例"><a href="#3-六大常见逃逸案例" class="headerlink" title="3. 六大常见逃逸案例"></a>3. 六大常见逃逸案例</h2><p>下面六段代码均可用 <code>go build -gcflags=&quot;-m -m -l&quot;</code> 复现，输出做了路径简化。</p>
+<h3 id="3-1-返回局部变量的指针（最经典）"><a href="#3-1-返回局部变量的指针（最经典）" class="headerlink" title="3.1 返回局部变量的指针（最经典）"></a>3.1 返回局部变量的指针（最经典）</h3><figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">type</span> User <span class="keyword">struct</span>&#123; Name <span class="type">string</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">NewUser</span><span class="params">()</span></span> *User &#123;</span><br><span class="line">    u := User&#123;Name: <span class="string">&quot;Alice&quot;</span>&#125; <span class="comment">// moved to heap: u</span></span><br><span class="line">    <span class="keyword">return</span> &amp;u                <span class="comment">// 函数返回后外部仍持有 &amp;u</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:8:2: u escapes to heap in NewUser:</span><br><span class="line">main.go:8:2:   flow: ~r0 ← &amp;u:</span><br><span class="line">main.go:8:2:     from &amp;u (address-of) at main.go:9:9</span><br><span class="line">main.go:8:2:     from return &amp;u (return) at main.go:9:2</span><br><span class="line">main.go:8:2: moved to heap: u</span><br></pre></td></tr></table></figure>
+
+<p><em>优化思考</em>：字段很少的小结构体（如只有 1~2 个机器字），直接 <code>return u</code> 传值往往比返回 <code>*User</code> 更快，省掉一次堆分配和后续 GC 扫描；结构体较大或需要表达「不存在」（<code>nil</code>）时再返回指针。</p>
+<h3 id="3-2-接口动态派发与装箱（any-interface-）"><a href="#3-2-接口动态派发与装箱（any-interface-）" class="headerlink" title="3.2 接口动态派发与装箱（any &#x2F; interface{}）"></a>3.2 接口动态派发与装箱（<code>any</code> &#x2F; <code>interface&#123;&#125;</code>）</h3><p>当实参被装进 <code>...any</code> 或接口变量时，编译器需要把值连同类型信息打包成一个接口值。若该接口值可能存活到函数之外，装箱对象就会被分配到堆上；接口方法调用无法静态确定实现时，编译器也会更保守。典型触发点就是 <code>fmt.Println</code>：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">Log</span><span class="params">()</span></span> &#123;</span><br><span class="line">    x := <span class="number">100</span></span><br><span class="line">    fmt.Println(x) <span class="comment">// 100 escapes to heap</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>双 <code>-m</code> 可以看到完整的装箱链路：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:14:14: 100 escapes to heap in Log:</span><br><span class="line">main.go:14:14:   flow: &#123;storage for ... argument&#125; ← &amp;&#123;storage for 100&#125;:</span><br><span class="line">main.go:14:14:     from 100 (spill) at main.go:14:14</span><br><span class="line">main.go:14:14:     from ... argument (slice-literal-element) at main.go:14:13</span><br><span class="line">main.go:14:14:   flow: &#123;heap&#125; ← &#123;storage for ... argument&#125;:</span><br><span class="line">main.go:14:14:     from ... argument (spill) at main.go:14:13</span><br><span class="line">main.go:14:14:     from fmt.Println(... argument...) (call parameter) at main.go:14:13</span><br><span class="line">main.go:14:14: 100 escapes to heap</span><br></pre></td></tr></table></figure>
+
+<p>注意 <code>fmt.Println</code> 的 <code>... argument does not escape</code>，但其中每个元素仍可能被单独装箱入堆；这也是热路径里 <code>fmt.Sprintf</code> &#x2F; <code>fmt.Println</code> 容易成为分配热点的原因。</p>
+<h3 id="3-3-闭包引用外部局部变量"><a href="#3-3-闭包引用外部局部变量" class="headerlink" title="3.3 闭包引用外部局部变量"></a>3.3 闭包引用外部局部变量</h3><p>闭包捕获外层变量时，被捕获变量可能由「按值捕获」变成「按引用捕获」，只要闭包的生命周期可能超过外层函数，该变量就会逃逸：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">Counter</span><span class="params">()</span></span> <span class="function"><span class="keyword">func</span><span class="params">()</span></span> <span class="type">int</span> &#123;</span><br><span class="line">    count := <span class="number">0</span> <span class="comment">// moved to heap: count</span></span><br><span class="line">    <span class="keyword">return</span> <span class="function"><span class="keyword">func</span><span class="params">()</span></span> <span class="type">int</span> &#123;</span><br><span class="line">        count++</span><br><span class="line">        <span class="keyword">return</span> count</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:18:2: Counter capturing by ref: count (addr=false assign=true width=8)</span><br><span class="line">main.go:19:9: func literal escapes to heap in Counter:</span><br><span class="line">main.go:18:2: count escapes to heap in Counter:</span><br><span class="line">main.go:18:2:   flow: &#123;storage for func literal&#125; ← &amp;count:</span><br><span class="line">main.go:18:2:     from count (captured by a closure) at main.go:20:3</span><br><span class="line">main.go:18:2: moved to heap: count</span><br><span class="line">main.go:19:9: func literal escapes to heap</span><br></pre></td></tr></table></figure>
+
+<p>这里同时发生了两件事：闭包对象自身逃逸，以及被按引用捕获的 <code>count</code> 逃逸。如果闭包只在当前函数内同步执行完（例如直接传给 <code>sort.Slice</code>），编译器通常能证明它不会逃逸，此时可以留在栈上。</p>
+<h3 id="3-4-切片-Map-底层存储的引用逃逸"><a href="#3-4-切片-Map-底层存储的引用逃逸" class="headerlink" title="3.4 切片 &#x2F; Map 底层存储的引用逃逸"></a>3.4 切片 &#x2F; Map 底层存储的引用逃逸</h3><p>向切片（<code>[]*T</code>）或 Map（<code>map[string]*T</code>）的元素位置写入指针时，编译器无法证明这个指针不会随底层存储进入堆，于是把所指对象分配到堆上——即使这个切片本身没有逃逸：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">SliceEscape</span><span class="params">()</span></span> &#123;</span><br><span class="line">    s := <span class="built_in">make</span>([]*<span class="type">int</span>, <span class="number">1</span>) <span class="comment">// s 本身未逃逸</span></span><br><span class="line">    x := <span class="number">42</span>              <span class="comment">// moved to heap: x</span></span><br><span class="line">    s[<span class="number">0</span>] = &amp;x</span><br><span class="line">    _ = s</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:27:2: x escapes to heap in SliceEscape:</span><br><span class="line">main.go:27:2:   flow: &#123;heap&#125; ← &amp;x:</span><br><span class="line">main.go:27:2:     from &amp;x (address-of) at main.go:28:9</span><br><span class="line">main.go:27:2:     from s[0] = &amp;x (assign) at main.go:28:7</span><br><span class="line">main.go:27:2: moved to heap: x</span><br><span class="line">main.go:26:11: make([]*int, 1) does not escape</span><br></pre></td></tr></table></figure>
+
+<p>编译器对写入切片&#x2F;Map 元素使用 <code>mutatorHole</code> 建模，保守地按「可能写入堆」处理；再叠加「堆里不能存指向栈的指针」这条不变量，<code>x</code> 就被推到堆上。Map 的 key&#x2F;value 写入同理。</p>
+<p>如果不需要指针语义，把元素类型从 <code>[]*int</code> 改为 <code>[]int</code>、把 <code>42</code> 直接按值存进去，就能彻底消除这次逃逸。</p>
+<h3 id="3-5-大对象与编译期大小未知"><a href="#3-5-大对象与编译期大小未知" class="headerlink" title="3.5 大对象与编译期大小未知"></a>3.5 大对象与编译期大小未知</h3><p><code>ir.MaxStackVarSize</code> 与 <code>ir.MaxImplicitStackVarSize</code> 在 Go 1.25.12 的 <code>cmd/compile</code> 中均为 <code>64 * 1024</code>（64KB）。<code>HeapAllocReason</code> 会据此把超大对象、隐式分配（<code>new</code>、<code>&amp;T&#123;&#125;</code>、闭包对象）以及超长常量切片判定为 <code>too large for stack</code>，直接走堆；而编译期无法确定元素数量的 <code>make</code>，通常也无法在栈上静态规划出固定大小的底层数组。</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">BigObj</span><span class="params">()</span></span> &#123;</span><br><span class="line">    s1 := <span class="built_in">make</span>([]<span class="type">int</span>, <span class="number">10</span>)    <span class="comment">// does not escape（80B，栈上）</span></span><br><span class="line">    s2 := <span class="built_in">make</span>([]<span class="type">int</span>, <span class="number">10000</span>) <span class="comment">// escapes to heap（80000B &gt; 64KB）</span></span><br><span class="line">    _ = s1</span><br><span class="line">    _ = s2</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">MakeDynamic</span><span class="params">(n <span class="type">int</span>)</span></span> []<span class="type">int</span> &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">make</span>([]<span class="type">int</span>, n) <span class="comment">// escapes to heap：长度来自运行期且被返回</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>输出节选：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:33:12: make([]int, 10) does not escape</span><br><span class="line">main.go:34:12: make([]int, 10000) escapes to heap in BigObj:</span><br><span class="line">main.go:34:12:   flow: &#123;heap&#125; ← &amp;&#123;storage for make([]int, 10000)&#125;:</span><br><span class="line">main.go:34:12:     from make([]int, 10000) (too large for stack) at main.go:34:12</span><br><span class="line">inline.go:8:13: make([]int, n) escapes to heap in MakeDynamic:</span><br><span class="line">inline.go:8:13:   flow: ~r0 ← &amp;&#123;storage for make([]int, n)&#125;:</span><br><span class="line">inline.go:8:13:     from return make([]int, n) (return) at inline.go:8:2</span><br></pre></td></tr></table></figure>
+
+<p>两点补充，避免把经验说法当成铁律：</p>
+<ul>
+<li><strong>64KB 是编译器实现常量，不是语言规范</strong>。不同 Go 版本的具体阈值或判定方式可能变化（例如 Go 1.25 对不逃逸的变长 <code>make</code> 有受调试开关控制的栈上优化），不要写依赖精确阈值的代码。</li>
+<li><strong>编译期长度未知 ≠ 必然堆分配</strong>。如果 <code>make([]int, n)</code> 不逃逸出当前函数且 <code>n</code> 很小，编译器可能用固定大小的栈缓冲配合运行期分支来避免堆分配；真正稳定会触发堆分配的是「变长且返回 &#x2F; 传给未知调用方」以及「超过栈阈值」这两类情况。</li>
+</ul>
+<h3 id="3-6-向-Channel-发送指针或含指针的结构体"><a href="#3-6-向-Channel-发送指针或含指针的结构体" class="headerlink" title="3.6 向 Channel 发送指针或含指针的结构体"></a>3.6 向 Channel 发送指针或含指针的结构体</h3><p>编译器在编译期无法追踪数据经 channel 跨 goroutine 传递后的生命周期，因此只要把指针塞进 channel，该指针指向的对象必然逃逸：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">ChanEscape</span><span class="params">(ch <span class="keyword">chan</span> *User)</span></span> &#123;</span><br><span class="line">    u := &amp;User&#123;Name: <span class="string">&quot;Bob&quot;</span>&#125; <span class="comment">// moved to heap: u</span></span><br><span class="line">    ch &lt;- u</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">main.go:41:7: &amp;User&#123;...&#125; escapes to heap in ChanEscape:</span><br><span class="line">main.go:41:7:   flow: u ← &amp;&#123;storage for &amp;User&#123;...&#125;&#125;:</span><br><span class="line">main.go:41:7:     from u := &amp;User&#123;...&#125; (assign) at main.go:41:4</span><br><span class="line">main.go:41:7:   flow: &#123;heap&#125; ← u:</span><br><span class="line">main.go:41:7:     from ch &lt;- u (send) at main.go:42:5</span><br><span class="line">main.go:41:7: &amp;User&#123;...&#125; escapes to heap</span><br></pre></td></tr></table></figure>
+
+<p>即便 channel 本身只在本函数内创建和消费，发送指针这一动作也会让编译器保守地将其视为堆对象；同步传递小结构体时，直接发送值比发送 <code>*User</code> 更友好。</p>
+<h2 id="4-工程调优核心准则"><a href="#4-工程调优核心准则" class="headerlink" title="4. 工程调优核心准则"></a>4. 工程调优核心准则</h2><ol>
+<li><strong>不要盲目全用指针</strong>：指针省去拷贝，却大概率带来堆逃逸与 GC 扫描压力；<strong>小对象传值，大对象传指针</strong>，需要 <code>nil</code> 语义时另作权衡。</li>
+<li><strong>预设容量</strong>：已知长度时用 <code>make([]T, 0, cap)</code> 预分配，避免运行期 <code>append</code> 反复扩容、重分配并复制旧底层数组。</li>
+<li><strong>热路径慎用 <code>any</code></strong>：核心循环中减少 <code>fmt.Sprintf</code>、<code>fmt.Println</code>、<code>interface&#123;&#125;</code> 装箱，改用强类型拼接、<code>strconv</code> 或泛型。</li>
+<li><strong>优先按值存入容器</strong>：能用 <code>[]T</code> &#x2F; <code>map[string]T</code> 就不要为了省几个字节改成 <code>[]*T</code> &#x2F; <code>map[string]*T</code>。</li>
+<li><strong>用数据而非直觉判断</strong>：先用 <code>pprof</code> 找到真正的分配热点，再用 <code>-gcflags=&quot;-m -m&quot;</code> 核对逃逸原因；大部分业务代码里，逃逸带来的绝对开销远小于锁竞争和 I&#x2F;O，不必为了「零逃逸」牺牲可读性。</li>
+</ol>
+<h2 id="5-演示：pprof-gcflags-m-定位高-GC，以及内联与逃逸的联动"><a href="#5-演示：pprof-gcflags-m-定位高-GC，以及内联与逃逸的联动" class="headerlink" title="5. 演示：pprof + -gcflags=&quot;-m&quot; 定位高 GC，以及内联与逃逸的联动"></a>5. 演示：pprof + <code>-gcflags=&quot;-m&quot;</code> 定位高 GC，以及内联与逃逸的联动</h2><p>定位线上高 GC 占用的标准套路是：<strong>pprof 找出「谁在分配」→ <code>-gcflags=&quot;-m -m&quot;</code> 解释「为什么分配」→ 改造后复测</strong>。</p>
+<h3 id="5-1-用-pprof-内存采样锁定热点函数"><a href="#5-1-用-pprof-内存采样锁定热点函数" class="headerlink" title="5.1 用 pprof 内存采样锁定热点函数"></a>5.1 用 pprof 内存采样锁定热点函数</h3><p>在线服务可以引入 <code>_ &quot;net/http/pprof&quot;</code> 并启动调试端口，然后按分配次数采样（找高频小对象时 <code>alloc_objects</code> 比 <code>alloc_space</code> 更敏感）：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -o mem.out <span class="string">&quot;http://localhost:6060/debug/pprof/allocs?seconds=30&quot;</span></span><br><span class="line">go tool pprof -top -alloc_objects ./your-app mem.out</span><br><span class="line">go tool pprof -http=:8080 -alloc_objects ./your-app mem.out</span><br></pre></td></tr></table></figure>
+
+<p>本地复现则更推荐用基准测试配合 <code>-memprofile</code>，可控且可重复。下面这段基准故意制造一次典型的「返回局部指针」逃逸：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">type</span> Record <span class="keyword">struct</span> &#123;</span><br><span class="line">    ID   <span class="type">int</span></span><br><span class="line">    Name <span class="type">string</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">MakeRecord</span><span class="params">(id <span class="type">int</span>)</span></span> *Record &#123;</span><br><span class="line">    r := Record&#123;ID: id, Name: <span class="string">&quot;alice&quot;</span>&#125; <span class="comment">// 逃逸点</span></span><br><span class="line">    <span class="keyword">return</span> &amp;r</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">FormatLog</span><span class="params">(id <span class="type">int</span>)</span></span> <span class="type">string</span> &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;id=&quot;</span> + itoa(MakeRecord(id).ID)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>运行采样并查看按分配次数排序的火焰数据：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go <span class="built_in">test</span> -bench BenchmarkFormatLog -benchmem -memprofile=mem.out</span><br><span class="line">go tool pprof -top -alloc_objects ./pkg.test mem.out</span><br></pre></td></tr></table></figure>
+
+<p>实测输出（Go 1.25.12，windows&#x2F;amd64）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">BenchmarkFormatLog-8   11013246   128.8 ns/op   47 B/op   3 allocs/op</span><br><span class="line"></span><br><span class="line">      flat  flat%   sum%        cum   cum%</span><br><span class="line">  11403525 40.56% 40.56%   11403525 40.56%  escapepprof.MakeRecord</span><br><span class="line">  10911910 38.81% 79.37%   28115459   100%  escapepprof.FormatLog</span><br><span class="line">   5800024 20.63%   100%    5800024 20.63%  escapepprof.itoa</span><br></pre></td></tr></table></figure>
+
+<p><code>flat</code> 最高的是 <code>MakeRecord</code>，说明堆分配就发生在它内部。再用 <code>list</code> 精确到行：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go tool pprof -list MakeRecord ./pkg.test mem.out</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">ROUTINE ======================== escapepprof.MakeRecord in pprof_test.go</span><br><span class="line">  261.01MB   261.01MB (flat, cum) 50.29% of Total</span><br><span class="line">         .          .     10:func MakeRecord(id int) *Record &#123;</span><br><span class="line">  261.01MB   261.01MB     11:	r := Record&#123;ID: id, Name: &quot;alice&quot;&#125;</span><br><span class="line">         .          .     12:	return &amp;r</span><br><span class="line">         .          .     13:&#125;</span><br></pre></td></tr></table></figure>
+
+<h3 id="5-2-用-gcflags-m-m-l-核对原因"><a href="#5-2-用-gcflags-m-m-l-核对原因" class="headerlink" title="5.2 用 -gcflags=&quot;-m -m -l&quot; 核对原因"></a>5.2 用 <code>-gcflags=&quot;-m -m -l&quot;</code> 核对原因</h3><p>拿到行号后，针对该包跑一次逃逸分析，注意加 <code>-l</code> 排除内联干扰：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go <span class="built_in">test</span> -gcflags=<span class="string">&quot;-m -m -l&quot;</span> -bench=^$ -run=^$</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">./pprof_test.go:11:2: r escapes to heap in MakeRecord:</span><br><span class="line">./pprof_test.go:11:2:   flow: ~r0 ← &amp;r:</span><br><span class="line">./pprof_test.go:11:2:     from &amp;r (address-of) at ./pprof_test.go:12:9</span><br><span class="line">./pprof_test.go:11:2:     from return &amp;r (return) at ./pprof_test.go:12:2</span><br><span class="line">./pprof_test.go:11:2: moved to heap: r</span><br></pre></td></tr></table></figure>
+
+<p>第 11 行与 pprof <code>list</code> 指出的第 11 行完全吻合，原因正是第 3.1 节的「返回局部指针」。修复方式也很直接：<code>MakeRecord</code> 只用到 <code>ID</code>，改成返回 <code>Record</code> 值（或直接传 <code>id</code>），重新跑 <code>-benchmem</code> 即可确认 <code>allocs/op</code> 下降。</p>
+<h3 id="5-3-函数内联与逃逸分析的联动：为什么不加-l-时可能「不逃逸」"><a href="#5-3-函数内联与逃逸分析的联动：为什么不加-l-时可能「不逃逸」" class="headerlink" title="5.3 函数内联与逃逸分析的联动：为什么不加 -l 时可能「不逃逸」"></a>5.3 函数内联与逃逸分析的联动：为什么不加 <code>-l</code> 时可能「不逃逸」</h3><p>一个常被面试问到的现象：明明写的是 <code>return &amp;u</code>，<code>-gcflags=&quot;-m&quot;</code> 却没报逃逸；加上 <code>-l</code> 之后立刻变成 <code>moved to heap: u</code>。原因在于编译阶段顺序——Go 编译器<strong>先做函数内联，再对内联后的函数体做逃逸分析</strong>（<code>cmd/compile/internal/gc/main.go</code> 中 <code>DevirtualizeAndInlinePackage</code> 位于 <code>escape.Funcs</code> 之前）。内联把调用方的上下文「摊开」到同一个函数里，逃逸分析就能看到指针后续到底有没有真的活出栈帧。</p>
+<p>用基准对比最直观：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">type</span> User <span class="keyword">struct</span>&#123; Name <span class="type">string</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">NewUserInline</span><span class="params">()</span></span> *User &#123;</span><br><span class="line">    u := User&#123;Name: <span class="string">&quot;Alice&quot;</span>&#125;</span><br><span class="line">    <span class="keyword">return</span> &amp;u</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">Caller</span><span class="params">()</span></span> <span class="type">string</span> &#123;</span><br><span class="line">    p := NewUserInline()</span><br><span class="line">    <span class="keyword">return</span> p.Name</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>开启内联</strong>（默认）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">./bench_test.go:8:2: u escapes to heap in NewUserInline:</span><br><span class="line">./bench_test.go:8:2: moved to heap: u        # 独立编译该函数时的保守判定</span><br><span class="line">./bench_test.go:13:20: inlining call to NewUserInline</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">BenchmarkCaller-8      1000000000   0.85 ns/op   0 B/op   0 allocs/op</span><br></pre></td></tr></table></figure>
+
+<p><code>-m</code> 依然会为「原始函数体」打印 <code>moved to heap</code>，但在 <code>Caller</code> 里内联展开后，代码等价于 <code>p := &amp;User&#123;...&#125;; return p.Name</code>：<code>p</code> 只在栈上被读了一次 <code>Name</code> 就结束了，指针从未离开当前栈帧，于是逃逸分析解除该判定，SSA 甚至能把整个对象标量替换掉，最终 <strong>0 allocs&#x2F;op</strong>。</p>
+<p><strong>禁用内联</strong>（<code>-gcflags=&quot;-l&quot;</code>）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">BenchmarkCaller-8        34143870  33.75 ns/op  16 B/op   1 allocs/op</span><br></pre></td></tr></table></figure>
+
+<p><code>NewUserInline</code> 成为真正的跨栈帧调用，编译器只看它自己无法知道调用方会如何使用返回值，只能按生命周期原则把 <code>u</code> 放到堆上，于是每次调用都多出 1 次分配。</p>
+<p>同样的联动也出现在变长 <code>make</code> 上：<code>func MakeStack(n int) int &#123; s := make([]int, n); s[0] = 42; return s[0] &#125;</code> 在 <code>n</code> 以常量 <code>10</code> 内联进调用方后是 <code>0 B/op</code>，禁用内联后变成 <code>80 B/op</code>、<code>1 allocs/op</code>。</p>
+<p><strong>这条规律的工程含义</strong>：</p>
+<ul>
+<li>不要仅凭 <code>-gcflags=&quot;-m -l&quot;</code> 的结论就断定线上一定发生堆分配；<code>-l</code> 回答的是「函数独立编译时的最坏情况」，适合做保守排查。</li>
+<li>想确认真实分配，以 <code>-gcflags=&quot;-m -m&quot;</code>（保留内联）+ <code>go test -benchmem</code> &#x2F; <code>pprof</code> 的实测分配次数为准。</li>
+<li>反过来，为了让编译器有机会做内联与标量替换，热路径上的小辅助函数不要太长、不要太复杂（超出内联预算就不会被内联），也尽量别跨包引入难以内联的间接调用。</li>
+</ul>
+<h2 id="6-参考文档"><a href="#6-参考文档" class="headerlink" title="6. 参考文档"></a>6. 参考文档</h2><ul>
+<li><a class="link"   target="_blank" rel="noopener" href="https://go.dev/doc/faq#stack_or_heap" >Go FAQ：How do I know whether a variable is allocated on the heap or the stack?<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://go.dev/ref/spec#Allocations" >The Go Programming Language Specification：Allocations<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://github.com/golang/go/blob/go1.25.12/src/cmd/compile/internal/escape/escape.go" >cmd&#x2F;compile&#x2F;internal&#x2F;escape&#x2F;escape.go（逃逸分析不变量与数据流图）<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://github.com/golang/go/blob/go1.25.12/src/cmd/compile/internal/escape/utils.go" >cmd&#x2F;compile&#x2F;internal&#x2F;escape&#x2F;utils.go（HeapAllocReason 与 64KB 栈阈值）<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://github.com/golang/go/blob/go1.25.12/src/cmd/compile/internal/gc/main.go" >cmd&#x2F;compile&#x2F;internal&#x2F;gc&#x2F;main.go（内联与逃逸分析的阶段顺序）<i class="fas fa-external-link-alt"></i></a></li>
+<li><a class="link"   target="_blank" rel="noopener" href="https://go.dev/blog/pprof" >Profiling Go Programs<i class="fas fa-external-link-alt"></i></a>、<a class="link"   target="_blank" rel="noopener" href="https://github.com/google/pprof/blob/main/doc/README.md" >pprof 文档<i class="fas fa-external-link-alt"></i></a></li>
+</ul>
+
+          
+        </div>
+
+        
+
+        <div class="post-bottom-tags-and-share border-box">
+          <div>
+            
+              <ul class="post-tags-box border-box">
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/Go/">Go</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90/">逃逸分析</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E5%86%85%E5%AD%98%E5%88%86%E9%85%8D/">内存分配</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/GC/">GC</a>
+                  </li>
+                
+                  <li class="tag-item border-box">
+                    <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/pprof/">pprof</a>
+                  </li>
+                
+              </ul>
+            
+          </div>
+          <div>
+            
+          </div>
+        </div>
+
+        
+
+        
+          <div class="post-nav border-box">
+            
+              <div class="prev-post">
+                <a class="prev"
+                  rel="prev"
+                  href="/2026/11/30/tesla-tree-longest-alternating-path/"
+                  title="特斯拉笔试：树上最长交替颜色路径"
+                >
+                  <span class="left arrow-icon flex-center">
+                    <i class="fas fa-chevron-left"></i>
+                  </span>
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">特斯拉笔试：树上最长交替颜色路径</span>
+                    <span class="post-nav-item">上一篇</span>
+                  </span>
+                </a>
+              </div>
+            
+            
+              <div class="next-post">
+                <a class="next"
+                  rel="next"
+                  href="/2023/01/03/go-slice-and-array/"
+                  title="Go 的 Slice 与数组"
+                >
+                  <span class="title flex-center">
+                    <span class="post-nav-title-item text-ellipsis">Go 的 Slice 与数组</span>
+                    <span class="post-nav-item">下一篇</span>
+                  </span>
+                  <span class="right arrow-icon flex-center">
+                    <i class="fas fa-chevron-right"></i>
+                  </span>
+                </a>
+              </div>
+            
+          </div>
+        
+
+        
+          
+
+
+
+
+
+
+        
+      </div>
+    </div>
+
+    
+      <div class="pc-post-toc right-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%EF%BC%9A%E5%8F%98%E9%87%8F%E8%AF%A5%E4%BD%8F%E5%9C%A8%E6%A0%88%E4%B8%8A%E8%BF%98%E6%98%AF%E5%A0%86%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 逃逸分析：变量该住在栈上还是堆上</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%A4%E6%9D%A1%E6%A0%B8%E5%BF%83%E5%8E%9F%E5%88%99"><span class="nav-number">1.1.</span> <span class="nav-text">1.1 两条核心原则</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E6%A0%88%E5%88%86%E9%85%8D%E4%B8%8E%E5%A0%86%E5%88%86%E9%85%8D%E7%9A%84%E4%BB%A3%E4%BB%B7"><span class="nav-number">1.2.</span> <span class="nav-text">1.2 栈分配与堆分配的代价</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%A6%82%E4%BD%95%E6%9F%A5%E7%9C%8B%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%E7%BB%93%E6%9E%9C"><span class="nav-number">2.</span> <span class="nav-text">2. 如何查看逃逸分析结果</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%85%AD%E5%A4%A7%E5%B8%B8%E8%A7%81%E9%80%83%E9%80%B8%E6%A1%88%E4%BE%8B"><span class="nav-number">3.</span> <span class="nav-text">3. 六大常见逃逸案例</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E8%BF%94%E5%9B%9E%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F%E7%9A%84%E6%8C%87%E9%92%88%EF%BC%88%E6%9C%80%E7%BB%8F%E5%85%B8%EF%BC%89"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 返回局部变量的指针（最经典）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E6%8E%A5%E5%8F%A3%E5%8A%A8%E6%80%81%E6%B4%BE%E5%8F%91%E4%B8%8E%E8%A3%85%E7%AE%B1%EF%BC%88any-interface-%EF%BC%89"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 接口动态派发与装箱（any &#x2F; interface{}）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E9%97%AD%E5%8C%85%E5%BC%95%E7%94%A8%E5%A4%96%E9%83%A8%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F"><span class="nav-number">3.3.</span> <span class="nav-text">3.3 闭包引用外部局部变量</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-%E5%88%87%E7%89%87-Map-%E5%BA%95%E5%B1%82%E5%AD%98%E5%82%A8%E7%9A%84%E5%BC%95%E7%94%A8%E9%80%83%E9%80%B8"><span class="nav-number">3.4.</span> <span class="nav-text">3.4 切片 &#x2F; Map 底层存储的引用逃逸</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-5-%E5%A4%A7%E5%AF%B9%E8%B1%A1%E4%B8%8E%E7%BC%96%E8%AF%91%E6%9C%9F%E5%A4%A7%E5%B0%8F%E6%9C%AA%E7%9F%A5"><span class="nav-number">3.5.</span> <span class="nav-text">3.5 大对象与编译期大小未知</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-6-%E5%90%91-Channel-%E5%8F%91%E9%80%81%E6%8C%87%E9%92%88%E6%88%96%E5%90%AB%E6%8C%87%E9%92%88%E7%9A%84%E7%BB%93%E6%9E%84%E4%BD%93"><span class="nav-number">3.6.</span> <span class="nav-text">3.6 向 Channel 发送指针或含指针的结构体</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%B7%A5%E7%A8%8B%E8%B0%83%E4%BC%98%E6%A0%B8%E5%BF%83%E5%87%86%E5%88%99"><span class="nav-number">4.</span> <span class="nav-text">4. 工程调优核心准则</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%BC%94%E7%A4%BA%EF%BC%9Approf-gcflags-m-%E5%AE%9A%E4%BD%8D%E9%AB%98-GC%EF%BC%8C%E4%BB%A5%E5%8F%8A%E5%86%85%E8%81%94%E4%B8%8E%E9%80%83%E9%80%B8%E7%9A%84%E8%81%94%E5%8A%A8"><span class="nav-number">5.</span> <span class="nav-text">5. 演示：pprof + -gcflags&#x3D;&quot;-m&quot; 定位高 GC，以及内联与逃逸的联动</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%94%A8-pprof-%E5%86%85%E5%AD%98%E9%87%87%E6%A0%B7%E9%94%81%E5%AE%9A%E7%83%AD%E7%82%B9%E5%87%BD%E6%95%B0"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 用 pprof 内存采样锁定热点函数</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E7%94%A8-gcflags-m-m-l-%E6%A0%B8%E5%AF%B9%E5%8E%9F%E5%9B%A0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 用 -gcflags&#x3D;&quot;-m -m -l&quot; 核对原因</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E5%87%BD%E6%95%B0%E5%86%85%E8%81%94%E4%B8%8E%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%E7%9A%84%E8%81%94%E5%8A%A8%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%8A%A0-l-%E6%97%B6%E5%8F%AF%E8%83%BD%E3%80%8C%E4%B8%8D%E9%80%83%E9%80%B8%E3%80%8D"><span class="nav-number">5.3.</span> <span class="nav-text">5.3 函数内联与逃逸分析的联动：为什么不加 -l 时可能「不逃逸」</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">6.</span> <span class="nav-text">6. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    
+  </div>
+</div>
+
+
+        
+      </div>
+    </div>
+
+    <div class="page-main-content-bottom border-box">
+      
+<footer class="footer border-box">
+  <div class="copyright-info info-item">
+  &copy;&nbsp;<span>2013</span>&nbsp;-&nbsp;2026
+  
+      &nbsp;<i class="fas fa-heart icon-animate"></i>&nbsp;&nbsp;<a href="/">Jensen</a>
+    
+  </div>
+
+  <div class="theme-info info-item">
+    由&nbsp;<a target="_blank" href="https://hexo.io">Hexo</a>&nbsp;驱动&nbsp;&&nbsp;主题&nbsp;<a class="keep-version" target="_blank" href="https://github.com/XPoet/hexo-theme-keep">Keep</a>
+  </div>
+
+  
+
+  
+
+  
+</footer>
+
+    </div>
+  </div>
+
+  <!-- post tools -->
+  
+    <div class="post-tools right-toc">
+      <div class="post-tools-container border-box">
+  <ul class="post-tools-list border-box">
+    <!-- PC encrypt again -->
+    
+
+    <!-- PC TOC show toggle -->
+    
+      <li class="tools-item flex-center toggle-show-toc">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    <!-- PC go comment -->
+    
+
+    <!-- PC full screen -->
+    <li class="tools-item flex-center full-screen">
+      <i class="fa-solid fa-expand"></i>
+    </li>
+  </ul>
+</div>
+
+    </div>
+  
+
+  <!-- side tools -->
+  <div class="side-tools">
+    <div class="side-tools-container border-box ">
+  <ul class="side-tools-list side-tools-show-handle border-box">
+    <li class="tools-item tool-font-adjust-plus flex-center">
+      <i class="fas fa-search-plus"></i>
+    </li>
+
+    <li class="tools-item tool-font-adjust-minus flex-center">
+      <i class="fas fa-search-minus"></i>
+    </li>
+
+    <!-- toggle chinese -->
+    
+      <li class="tools-item tool-toggle-chinese flex-center">
+        <button type="button"
+            data-native-script="cn"
+            data-opencc-src="/js/libs/opencc.full.js"
+            data-label-cn="切换为简体中文"
+            data-label-tw="切换为繁体中文"
+            data-label-error="简繁转换加载失败，点击重试"
+        >
+          繁
+        </button>
+      </li>
+    
+
+    <!-- toggle mode -->
+    
+      <li class="tools-item tool-toggle-theme-mode flex-center">
+        <i class="fas fa-moon"></i>
+      </li>
+    
+
+    <!-- rss -->
+    
+
+    <!-- to bottom -->
+    <li class="tools-item tool-scroll-to-bottom flex-center">
+      <i class="fas fa-arrow-down"></i>
+    </li>
+  </ul>
+
+  <ul class="exposed-tools-list border-box">
+    
+      <li class="tools-item toggle-show-toc-tablet flex-center">
+        <i class="fas fa-list"></i>
+      </li>
+    
+
+    
+
+    <li class="tools-item tool-toggle-show flex-center">
+      <i class="fas fa-cog fa-spin"></i>
+    </li>
+
+    <li class="tools-item tool-scroll-to-top flex-center show-arrow">
+      <i class="arrow fas fa-arrow-up"></i>
+      <span class="percent"></span>
+    </li>
+  </ul>
+</div>
+
+  </div>
+
+  <!-- image mask -->
+  <div class="zoom-in-image-mask">
+  <img class="zoom-in-image">
+</div>
+
+
+  <!-- local search -->
+  
+    <div class="search-pop-overlay">
+  <div class="popup search-popup">
+    <div class="search-header">
+      <span class="search-input-field-pre">
+      <i class="fas fa-keyboard"></i>
+      </span>
+      <div class="search-input-container">
+        <input autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            placeholder="搜索..."
+            spellcheck="false"
+            type="search"
+            class="search-input"
+        >
+      </div>
+      <span class="close-popup-btn">
+        <i class="fas fa-times"></i>
+      </span>
+    </div>
+    <div id="search-result">
+      <div id="no-result">
+        <i class="fas fa-spinner fa-pulse fa-5x fa-fw"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <!-- tablet toc -->
+  
+    <div class="tablet-post-toc-mask">
+      <div class="tablet-post-toc">
+        <div class="post-toc-wrap border-box">
+  <div class="post-toc border-box">
+    <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%EF%BC%9A%E5%8F%98%E9%87%8F%E8%AF%A5%E4%BD%8F%E5%9C%A8%E6%A0%88%E4%B8%8A%E8%BF%98%E6%98%AF%E5%A0%86%E4%B8%8A"><span class="nav-number">1.</span> <span class="nav-text">1. 逃逸分析：变量该住在栈上还是堆上</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%A4%E6%9D%A1%E6%A0%B8%E5%BF%83%E5%8E%9F%E5%88%99"><span class="nav-number">1.1.</span> <span class="nav-text">1.1 两条核心原则</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E6%A0%88%E5%88%86%E9%85%8D%E4%B8%8E%E5%A0%86%E5%88%86%E9%85%8D%E7%9A%84%E4%BB%A3%E4%BB%B7"><span class="nav-number">1.2.</span> <span class="nav-text">1.2 栈分配与堆分配的代价</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%A6%82%E4%BD%95%E6%9F%A5%E7%9C%8B%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%E7%BB%93%E6%9E%9C"><span class="nav-number">2.</span> <span class="nav-text">2. 如何查看逃逸分析结果</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%85%AD%E5%A4%A7%E5%B8%B8%E8%A7%81%E9%80%83%E9%80%B8%E6%A1%88%E4%BE%8B"><span class="nav-number">3.</span> <span class="nav-text">3. 六大常见逃逸案例</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E8%BF%94%E5%9B%9E%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F%E7%9A%84%E6%8C%87%E9%92%88%EF%BC%88%E6%9C%80%E7%BB%8F%E5%85%B8%EF%BC%89"><span class="nav-number">3.1.</span> <span class="nav-text">3.1 返回局部变量的指针（最经典）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E6%8E%A5%E5%8F%A3%E5%8A%A8%E6%80%81%E6%B4%BE%E5%8F%91%E4%B8%8E%E8%A3%85%E7%AE%B1%EF%BC%88any-interface-%EF%BC%89"><span class="nav-number">3.2.</span> <span class="nav-text">3.2 接口动态派发与装箱（any &#x2F; interface{}）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E9%97%AD%E5%8C%85%E5%BC%95%E7%94%A8%E5%A4%96%E9%83%A8%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F"><span class="nav-number">3.3.</span> <span class="nav-text">3.3 闭包引用外部局部变量</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-%E5%88%87%E7%89%87-Map-%E5%BA%95%E5%B1%82%E5%AD%98%E5%82%A8%E7%9A%84%E5%BC%95%E7%94%A8%E9%80%83%E9%80%B8"><span class="nav-number">3.4.</span> <span class="nav-text">3.4 切片 &#x2F; Map 底层存储的引用逃逸</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-5-%E5%A4%A7%E5%AF%B9%E8%B1%A1%E4%B8%8E%E7%BC%96%E8%AF%91%E6%9C%9F%E5%A4%A7%E5%B0%8F%E6%9C%AA%E7%9F%A5"><span class="nav-number">3.5.</span> <span class="nav-text">3.5 大对象与编译期大小未知</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-6-%E5%90%91-Channel-%E5%8F%91%E9%80%81%E6%8C%87%E9%92%88%E6%88%96%E5%90%AB%E6%8C%87%E9%92%88%E7%9A%84%E7%BB%93%E6%9E%84%E4%BD%93"><span class="nav-number">3.6.</span> <span class="nav-text">3.6 向 Channel 发送指针或含指针的结构体</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%B7%A5%E7%A8%8B%E8%B0%83%E4%BC%98%E6%A0%B8%E5%BF%83%E5%87%86%E5%88%99"><span class="nav-number">4.</span> <span class="nav-text">4. 工程调优核心准则</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%BC%94%E7%A4%BA%EF%BC%9Approf-gcflags-m-%E5%AE%9A%E4%BD%8D%E9%AB%98-GC%EF%BC%8C%E4%BB%A5%E5%8F%8A%E5%86%85%E8%81%94%E4%B8%8E%E9%80%83%E9%80%B8%E7%9A%84%E8%81%94%E5%8A%A8"><span class="nav-number">5.</span> <span class="nav-text">5. 演示：pprof + -gcflags&#x3D;&quot;-m&quot; 定位高 GC，以及内联与逃逸的联动</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%94%A8-pprof-%E5%86%85%E5%AD%98%E9%87%87%E6%A0%B7%E9%94%81%E5%AE%9A%E7%83%AD%E7%82%B9%E5%87%BD%E6%95%B0"><span class="nav-number">5.1.</span> <span class="nav-text">5.1 用 pprof 内存采样锁定热点函数</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E7%94%A8-gcflags-m-m-l-%E6%A0%B8%E5%AF%B9%E5%8E%9F%E5%9B%A0"><span class="nav-number">5.2.</span> <span class="nav-text">5.2 用 -gcflags&#x3D;&quot;-m -m -l&quot; 核对原因</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E5%87%BD%E6%95%B0%E5%86%85%E8%81%94%E4%B8%8E%E9%80%83%E9%80%B8%E5%88%86%E6%9E%90%E7%9A%84%E8%81%94%E5%8A%A8%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%8A%A0-l-%E6%97%B6%E5%8F%AF%E8%83%BD%E3%80%8C%E4%B8%8D%E9%80%83%E9%80%B8%E3%80%8D"><span class="nav-number">5.3.</span> <span class="nav-text">5.3 函数内联与逃逸分析的联动：为什么不加 -l 时可能「不逃逸」</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%8F%82%E8%80%83%E6%96%87%E6%A1%A3"><span class="nav-number">6.</span> <span class="nav-text">6. 参考文档</span></a></li></ol>
+  </div>
+</div>
+
+      </div>
+    </div>
+  
+</main>
+
+
+
+
+
+<!-- common js -->
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/header-shrink.js"></script>
+
+<script src="/js/back2top.js"></script>
+
+<script src="/js/toggle-theme.js"></script>
+
+<script src="/js/chinese-convert.js"></script>
+
+<script src="/js/code-block.js"></script>
+
+<script src="/js/main.js"></script>
+
+<script src="/js/libs/anime.min.js"></script>
+
+
+<!-- local search -->
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+<!-- lazyload -->
+
+
+<div class="">
+  <!-- home page -->
+  
+
+  <!-- post page -->
+  
+    <!-- post-helper -->
+    
+<script src="/js/post/post-helper.js"></script>
+
+
+    <!-- toc -->
+    
+      
+<script src="/js/post/toc.js"></script>
+
+    
+
+    <!-- copyright-info -->
+    
+
+    <!-- share -->
+    
+  
+
+  <!-- categories page -->
+  
+
+  <!-- links page -->
+  
+
+  <!-- photos page -->
+  
+
+  <!-- tools page -->
+  
+</div>
+
+<!-- mermaid -->
+
+
+<!-- pjax -->
+
+
+
+  
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/mermaid.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/libs/panzoom.min.js" data-pjax></script>
+
+    
+  
+    
+      
+<script class="custom-inject-js" src="/js/mermaid-init.js" data-pjax></script>
+
+    
+  
+
+</body>
+</html>
